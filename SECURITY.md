@@ -6,8 +6,8 @@ Security fixes are provided for the latest released version.
 
 | Version | Supported |
 |---------|-----------|
-| 1.4.x   | ✅        |
-| < 1.4   | ❌        |
+| 1.5.x   | ✅        |
+| < 1.5   | ❌        |
 
 ## Reporting a vulnerability
 
@@ -23,7 +23,7 @@ This library parses a C# expression and compiles it to a delegate that runs as o
 
 By default the surface is deliberately narrow:
 
-- **Reflection is disabled** (`AllowReflection = false`). Members of `Type` / `MemberInfo` are not callable, apart from a small read-only allowlist.
+- **Reflection is disabled** (`AllowReflection = false`). Members of `Type` and of every `System.Reflection` type are not callable, apart from `Name`, `IsValueType` and `IsAssignableFrom`. `Delegate.CreateDelegate` is not callable either. A reflection value can still be passed to an exposed method or converted to text, which shows the full type name.
 - **Types are opt-in.** An expression can only reference a type by name if it is a parameter type, one of a few common built-ins, or explicitly added to `ExpressionParserOptions.IncludedTypes`.
 - **Expressions only.** No statements, loops, assignments or type definitions are parsed, so there is no place for arbitrary code blocks.
 

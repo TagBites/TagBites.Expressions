@@ -59,7 +59,11 @@ internal partial class ExpressionBuilder
         if (whenNotNull == null)
             return null;
 
-        return new ConditionalAccessExpression(instance, whenNotNull).Reduce();
+        // Reduce rebuilds resolver nodes
+        var result = new ConditionalAccessExpression(instance, whenNotNull).Reduce();
+        SkipReflectionCheck(result, instance, whenNotNull);
+
+        return result;
     }
 
     public override Expression? VisitElementAccessExpression(ElementAccessExpressionSyntax node)
@@ -270,11 +274,16 @@ internal partial class ExpressionBuilder
         if (_fullMemberPath?.TryGetValue(expression, out var fullMemberPath) == true)
             _resolverContext.MemberFullPath = fullMemberPath + "." + name;
 
+        // A resolver can hide or drop the instance
+        _reflectionDetector?.Visit(expression);
+
         var next = resolver(_resolverContext);
         if (next != null)
         {
             _fullMemberPath ??= new Dictionary<Expression, string>();
             _fullMemberPath[next] = _resolverContext.MemberFullPath?.Length > 0 ? _resolverContext.MemberFullPath : name;
+
+            SkipReflectionCheck(next);
         }
 
         return next;

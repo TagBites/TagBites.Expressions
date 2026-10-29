@@ -41,9 +41,9 @@ internal partial class ExpressionBuilder : CSharpSyntaxVisitor<Expression>
     private List<(Type SlotType, List<(string Name, Type Type, ValueTupleShape? TupleShape)> Shape)>? _anonymousObjects;
     private Dictionary<Expression, ValueTupleShape>? _tupleShapes;
     private Type? _targetType;
+    private readonly ReflectionDetector? _reflectionDetector;
 
     public string? FirstError { get; private set; }
-    public bool HasReflectionCall { get; private set; }
 
     public ExpressionBuilder(ExpressionBuilderOptions options, ExpressionBuilderContext context, Type? resultType, Type? resultCastType)
     {
@@ -53,6 +53,9 @@ internal partial class ExpressionBuilder : CSharpSyntaxVisitor<Expression>
         _targetType = resultType;
         _resultType = resultType;
         _resultCastType = resultCastType;
+
+        if (!options.AllowReflection)
+            _reflectionDetector = new ReflectionDetector(options.CustomPropertyResolver != null);
     }
 
     public LambdaExpression? CreateLambdaExpression(SyntaxNode node)
@@ -114,14 +117,7 @@ internal partial class ExpressionBuilder : CSharpSyntaxVisitor<Expression>
 
         try
         {
-            var expression = base.Visit(node);
-            if (expression != null)
-            {
-                if (!_options.AllowReflection)
-                    DetectReflection(expression);
-            }
-
-            return expression;
+            return base.Visit(node);
         }
         catch (Exception e)
         {
@@ -144,24 +140,21 @@ internal partial class ExpressionBuilder : CSharpSyntaxVisitor<Expression>
     public override Expression? VisitExpressionStatement(ExpressionStatementSyntax node) => Visit(node.Expression);
     public override Expression? VisitParenthesizedExpression(ParenthesizedExpressionSyntax node) => Visit(node.Expression);
 
-    private void DetectReflection(Expression expression)
+    public bool HasReflectionAccess(Expression expression)
     {
-        if (HasReflectionCall)
+        _reflectionDetector?.Visit(expression);
+        return _reflectionDetector?.IsFound == true;
+    }
+    private void SkipReflectionCheck(Expression node, params Expression[] sources)
+    {
+        // Only the output of a resolver has to be skipped
+        if (_reflectionDetector == null || _options.CustomPropertyResolver == null)
             return;
 
-        switch (expression)
-        {
-            case MethodCallExpression { Object: { } instance } m:
-                HasReflectionCall = (typeof(Type).IsAssignableFrom(instance.Type) || typeof(MemberInfo).IsAssignableFrom(instance.Type))
-                                    && m.Method.Name != nameof(Type.IsAssignableFrom);
-                break;
+        foreach (var source in sources)
+            _reflectionDetector.Visit(source);
 
-            case MemberExpression me:
-                HasReflectionCall = (typeof(Type).IsAssignableFrom(me.Member.DeclaringType) || typeof(MemberInfo).IsAssignableFrom(me.Member.DeclaringType))
-                                    && me.Member.Name != "Name"
-                                    && me.Member.Name != "IsValueType";
-                break;
-        }
+        _reflectionDetector.Skip(node);
     }
 
     private void Push(Expression expression) => _tmp = expression;

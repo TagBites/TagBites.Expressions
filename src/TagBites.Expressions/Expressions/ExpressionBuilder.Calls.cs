@@ -677,6 +677,7 @@ internal partial class ExpressionBuilder
                     // Rebind a Func/Action lambda to a signature-compatible delegate parameter
                     if (methodArguments[i] is LambdaExpression lambdaArgument && TryRebindLambdaToDelegate(lambdaArgument, parameterType) is { } rebound)
                     {
+                        SkipReflectionCheck(rebound, lambdaArgument);
                         methodArguments[i] = rebound;
                         continue;
                     }

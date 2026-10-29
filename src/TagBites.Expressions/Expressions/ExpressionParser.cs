@@ -164,7 +164,7 @@ public static class ExpressionParser
                 expression = sv.CreateLambdaExpression(root);
                 errorMessage = sv.FirstError;
 
-                if (!options.AllowReflection && expression != null && sv.HasReflectionCall)
+                if (expression != null && sv.HasReflectionAccess(expression))
                 {
                     expression = null;
                     errorMessage = "Reflection is not allowed.";
