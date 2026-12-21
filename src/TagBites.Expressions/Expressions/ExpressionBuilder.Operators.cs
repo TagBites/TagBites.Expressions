@@ -281,7 +281,7 @@ internal partial class ExpressionBuilder
                 if (left.Type.IsValueType && !IsNullableType(left.Type))
                     return ToError(node, $"Operator '??' cannot be applied to an operand of type '{left.Type.GetFriendlyTypeName()}'.");
 
-                var condition = left;
+                var operand = left;
 
                 if (IsNullableType(left.Type))
                 {
@@ -291,10 +291,10 @@ internal partial class ExpressionBuilder
                     {
                         // (long?)5L ?? (int?)7 is long?
                         if ((TryConvertExpression(right, unwrapped.Type) ?? TryConvertConstant(right, unwrapped.Type)) is { } rightAsUnderlying)
-                            return Expression.Condition(ToIsNotNull(condition), unwrapped, rightAsUnderlying);
+                            return EvaluateOnce(operand, Expression.Condition(ToIsNotNull(operand), unwrapped, rightAsUnderlying));
 
                         if (right.Type != left.Type && (TryConvertExpression(right, left.Type) ?? TryConvertConstant(right, left.Type)) is { } rightAsNullable)
-                            return Expression.Condition(ToIsNotNull(condition), left, rightAsNullable);
+                            return EvaluateOnce(operand, Expression.Condition(ToIsNotNull(operand), left, rightAsNullable));
                     }
 
                     left = unwrapped;
@@ -303,7 +303,7 @@ internal partial class ExpressionBuilder
                 if (!EnsureTheSameTypes(node, ref left, ref right, bestCommonOnly: true))
                     return null;
 
-                return Expression.Condition(ToIsNotNull(condition), left, right);
+                return EvaluateOnce(operand, Expression.Condition(ToIsNotNull(operand), left, right));
             }
 
             // Unknown

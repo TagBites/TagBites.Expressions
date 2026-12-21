@@ -1,3 +1,4 @@
+using System.Data.SqlTypes;
 using TagBites.Expressions.Tests.Models;
 
 namespace TagBites.Expressions.Tests;
@@ -473,5 +474,41 @@ public class PatternMatchingTests : ExpressionTestBase
     {
         var options = new ExpressionParserOptions { Parameters = { (typeof(IList<int>), "list") } };
         ExecuteAndTest("list is [1, 2, 3]", options, true, new List<int> { 1, 2, 3 });
+    }
+
+    [Theory]
+    [InlineData("value?.Value", 4)]
+    [InlineData("value is SqlInt32 v ? v.Value : 0", 4)]
+    [InlineData("value is null", false)]
+    [InlineData("(value ?? value) is null", false)]
+    public void NullCheckWithUserDefinedOperator(string script, object expectedResult)
+    {
+        var options = new ExpressionParserOptions { Parameters = { (typeof(SqlInt32?), "value") }, IncludedTypes = { typeof(SqlInt32) } };
+
+        ExecuteAndTest(script, options, expectedResult, new SqlInt32(4));
+    }
+
+    [Theory]
+    [InlineData("order is var (id, name)", true)]
+    [InlineData("order is (1, _)", true)]
+    [InlineData("order?.Id", 1)]
+    [InlineData("(order ?? order).Id", 1)]
+    public void NullCheckWithUserDefinedClassOperator(string script, object expectedResult)
+    {
+        var options = new ExpressionParserOptions { Parameters = { (typeof(ComparableOrder), "order") } };
+
+        ExecuteAndTest(script, options, expectedResult, new ComparableOrder());
+    }
+
+    private class ComparableOrder
+    {
+        public int Id => 1;
+
+        public void Deconstruct(out int id, out string name) => (id, name) = (1, "open");
+
+        public static bool operator ==(ComparableOrder a, ComparableOrder b) => a.Id == b.Id;
+        public static bool operator !=(ComparableOrder a, ComparableOrder b) => a.Id != b.Id;
+        public override bool Equals(object? obj) => obj is ComparableOrder order && order.Id == Id;
+        public override int GetHashCode() => Id;
     }
 }

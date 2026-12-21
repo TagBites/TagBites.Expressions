@@ -12,6 +12,7 @@ namespace TagBites.Expressions;
 internal partial class ExpressionBuilder : CSharpSyntaxVisitor<Expression>
 {
     private static readonly MethodInfo s_typeInfoWrapper = typeof(ExpressionBuilder).GetMethod(nameof(TypeInfoWrapper), BindingFlags.Static | BindingFlags.NonPublic)!;
+    private static readonly MethodInfo s_isolate = typeof(ExpressionBuilder).GetMethod(nameof(Isolate), BindingFlags.Static | BindingFlags.NonPublic)!;
     private static readonly MethodInfo s_stringConcatObject = typeof(string).GetMethod(nameof(string.Concat), BindingFlags.Public | BindingFlags.Static, null, [typeof(object), typeof(object)], null)!;
     private static readonly MethodInfo s_stringCompare = typeof(string).GetMethod(nameof(string.Compare), BindingFlags.Public | BindingFlags.Static, null, [typeof(string), typeof(string)], null)!;
     private static readonly MethodInfo s_stringFormat = typeof(string).GetMethod(nameof(string.Format), [typeof(string), typeof(object[])])!;

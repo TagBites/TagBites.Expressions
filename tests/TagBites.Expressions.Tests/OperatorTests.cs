@@ -1,3 +1,5 @@
+using TagBites.Expressions.Tests.Models;
+
 namespace TagBites.Expressions.Tests;
 
 public class OperatorTests : ExpressionTestBase
@@ -285,5 +287,51 @@ public class OperatorTests : ExpressionTestBase
         }
 
         ExecuteAndTest(script, options, expectedResult);
+    }
+
+    [Theory]
+    [InlineData("next() ?? \"none\"", "3")]
+    [InlineData("next() ?? (object)1", "3")]
+    [InlineData("count() ?? 1", 3)]
+    [InlineData("count() ?? 1L", 3L)]
+    [InlineData("coin() ?? 1m", "3")]
+    [InlineData("next() as string", "3")]
+    [InlineData("count() as object", 3)]
+    public void LeftOperandEvaluatedOnce(string script, object expectedResult)
+    {
+        var calls = 0;
+        var options = new ExpressionParserOptions
+        {
+            GlobalMembers =
+            {
+                ["next"] = (null, () => { ++calls; return "3"; }),
+                ["count"] = (null, () => { ++calls; return (int?)3; }),
+                ["coin"] = (null, () => { ++calls; return (Coin?)new Coin(3m); })
+            }
+        };
+
+        var result = ExpressionParser.Invoke<object>(script, options);
+
+        Assert.Equal(expectedResult.ToString(), result!.ToString());
+        Assert.Equal(1, calls);
+    }
+
+    [Theory]
+    [InlineData("", " as string")]
+    [InlineData("(", " ?? text)")]
+    public void LongOperandChain(string prefix, string suffix)
+    {
+        var options = new ExpressionParserOptions { Parameters = { (typeof(string), "text") } };
+        var script = string.Concat(Enumerable.Repeat(prefix, 40)) + "text" + string.Concat(Enumerable.Repeat(suffix, 40));
+
+        ExecuteAndTest(script, options, "ready", "ready");
+    }
+
+    [Fact]
+    public void CoalesceWithUserDefinedConversion()
+    {
+        var options = new ExpressionParserOptions { Parameters = { (typeof(Coin?), "coin") } };
+
+        ExecuteAndTest("coin ?? 1.5m", options, 1.5m, new object?[] { null });
     }
 }

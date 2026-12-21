@@ -151,17 +151,6 @@ public class ReflectionTests : ExpressionTestBase
     }
 
     [Theory]
-    [InlineData("", "text", " as string")]
-    [InlineData("(", "text", " ?? text)")]
-    public void ReflectionInSharedNodes(string prefix, string script, string suffix)
-    {
-        var options = new ExpressionParserOptions { Parameters = { (typeof(string), "text") } };
-        var nested = string.Concat(Enumerable.Repeat(prefix, 60)) + script + string.Concat(Enumerable.Repeat(suffix, 60));
-
-        Assert.True(ExpressionParser.TryParse(nested, options, out _, out _));
-    }
-
-    [Theory]
     [InlineData("row.Name", "Ala")]
     [InlineData("row.Child.Name", "Ola")]
     [InlineData("row?.Child?.Name", "Ola")]

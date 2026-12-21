@@ -92,7 +92,7 @@ internal partial class ExpressionBuilder
         if (left.Type.IsValueType && Nullable.GetUnderlyingType(castType) is { } underlying
             && underlying != (Nullable.GetUnderlyingType(left.Type) ?? left.Type))
         {
-            return Expression.Block(left, Expression.Constant(null, castType));
+            return Expression.Block(ToIsolated(left), Expression.Constant(null, castType));
         }
 
         var castOperation = ToCastOperator(node, left, right, true);
@@ -101,7 +101,7 @@ internal partial class ExpressionBuilder
 
         var condition = ToIsOperator(left, right);
 
-        return Expression.Condition(condition, castOperation, Expression.Constant(null, castOperation.Type));
+        return EvaluateOnce(left, Expression.Condition(condition, castOperation, Expression.Constant(null, castOperation.Type)));
     }
     private static Expression ToIsOperator(Expression left, Expression right)
     {
@@ -118,6 +118,15 @@ internal partial class ExpressionBuilder
                 return Expression.Constant(true);
 
             return Expression.Constant(expressionType == castType);
+        }
+
+        // FastExpressionCompiler does not support a method call on a nullable
+        if (Nullable.GetUnderlyingType(expressionType) is { } underlyingType)
+        {
+            var type = (Type)((ConstantExpression)right).Value!;
+            return (Nullable.GetUnderlyingType(type) ?? type).IsAssignableFrom(underlyingType)
+                ? ToIsNotNull(left)
+                : Expression.AndAlso(ToIsNotNull(left), Expression.Constant(false));
         }
 
         var leftType = Expression.Call(left, s_objectGetType);

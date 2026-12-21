@@ -5,6 +5,9 @@ namespace TagBites.Expressions.Extensions;
 
 internal sealed class ReplaceExpressionVisitor(Expression source, Expression replacement) : ExpressionVisitor
 {
+    public int ReplacedCount { get; private set; }
+
+
     public override Expression? Visit(Expression? node)
     {
         if (node == null)
@@ -12,8 +15,11 @@ internal sealed class ReplaceExpressionVisitor(Expression source, Expression rep
 
         RuntimeHelpers.EnsureSufficientExecutionStack();
 
-        return ReferenceEquals(node, source)
-            ? replacement
-            : base.Visit(node)!;
+        if (!ReferenceEquals(node, source))
+            return base.Visit(node);
+
+        ++ReplacedCount;
+        return replacement;
     }
+    protected override Expression VisitExtension(Expression node) => node.CanReduce ? base.VisitExtension(node) : node;
 }
