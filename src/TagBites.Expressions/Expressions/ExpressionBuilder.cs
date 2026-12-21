@@ -104,9 +104,9 @@ internal partial class ExpressionBuilder : CSharpSyntaxVisitor<Expression>
 
         if (_variableContextParameter != null)
         {
-            var innerLambda = Expression.Lambda(expression, _context.Parameters.Concat([_variableContextParameter]));
             var lvcConstructor = typeof(LambdaVariableContext).GetConstructor([typeof(int)])!;
-            expression = Expression.Invoke(innerLambda, _context.Parameters.Cast<Expression>().Concat([Expression.New(lvcConstructor, Expression.Constant(_nextVariableIndex))]));
+            var lvc = Expression.New(lvcConstructor, Expression.Constant(_nextVariableIndex));
+            expression = Expression.Block([_variableContextParameter], Expression.Assign(_variableContextParameter, lvc), expression);
         }
 
         return Expression.Lambda(expression, _context.Parameters);

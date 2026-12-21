@@ -567,6 +567,14 @@ public class PatternMatchingTests : ExpressionTestBase
         ExecuteAndTest(script, options, expectedResult, 1);
     }
 
+    [Fact]
+    public void PatternVariableWithCapturedParameter()
+    {
+        var options = new ExpressionParserOptions { Parameters = { (typeof(int[]), "values"), (typeof(int), "limit") } };
+
+        ExecuteAndTest("values.Where(x => x is var y && y > limit).Count()", options, 2, new[] { 1, 2, 3, 4 }, 2);
+    }
+
     [Theory]
     [InlineData("next() switch { 1 => log(\"a\"), 2 => log(\"b\"), _ => log(\"c\") }", null)]
     [InlineData("(next() switch { 1 => text.AsSpan(), 2 => text.AsSpan(), _ => text.AsSpan() }).Length", 5)]
