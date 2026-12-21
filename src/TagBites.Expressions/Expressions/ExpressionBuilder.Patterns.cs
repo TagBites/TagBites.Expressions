@@ -251,7 +251,8 @@ internal partial class ExpressionBuilder
                         if (customType == null)
                             return null;
 
-                        checkExpression = ToIsOperator(expression, Expression.Constant(customType));
+                        var typeCheck = ToIsOperator(expression, Expression.Constant(customType));
+                        checkExpression = IsNullableType(expressionType) ? Expression.AndAlso(checkExpression, typeCheck) : typeCheck;
                         expression = ToCast(expression, customType);
                     }
 
@@ -270,7 +271,7 @@ internal partial class ExpressionBuilder
 
                             deconstructVariables = deconstruct.GetParameters().ToFastArray(x => Expression.Variable(x.ParameterType.GetElementType()!));
                             elements = deconstructVariables.ToFastArray(x => (Expression)x);
-                            checkExpression = Expression.Block(Expression.Call(expression, deconstruct, elements), checkExpression);
+                            checkExpression = Expression.AndAlso(checkExpression, Expression.Block(Expression.Call(expression, deconstruct, elements), Expression.Constant(true)));
                         }
 
                         for (var i = 0; i < subpatterns.Count; i++)
@@ -487,7 +488,7 @@ internal partial class ExpressionBuilder
 
             deconstructVariables = deconstruct.GetParameters().ToFastArray(x => Expression.Variable(x.ParameterType.GetElementType()!));
             elements = deconstructVariables.ToFastArray(x => (Expression)x);
-            check = Expression.Block(Expression.Call(expression, deconstruct, elements), check);
+            check = Expression.AndAlso(ToIsNotNull(expression), Expression.Block(Expression.Call(expression, deconstruct, elements), check));
         }
 
         for (var i = 0; i < count; i++)

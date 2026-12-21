@@ -567,6 +567,18 @@ public class PatternMatchingTests : ExpressionTestBase
         ExecuteAndTest(script, options, expectedResult, 1);
     }
 
+    [Theory]
+    [InlineData("count is int { }")]
+    [InlineData("count is int { } v && v > 0")]
+    [InlineData("order is (1, _)")]
+    [InlineData("order is var (id, name)")]
+    public void RecursivePatternOnNull(string script)
+    {
+        var options = new ExpressionParserOptions { Parameters = { (typeof(int?), "count"), (typeof(Order), "order") } };
+
+        ExecuteAndTest(script, options, false, null, null);
+    }
+
     [Fact]
     public void PatternVariableWithCapturedParameter()
     {
@@ -622,6 +634,11 @@ public class PatternMatchingTests : ExpressionTestBase
         };
 
         Assert.True(ExpressionParser.TryParse("row.Kind switch { \"a\" => row.Zone, \"b\" => \"z\", _ => \"n\" }", options, out _, out _));
+    }
+
+    private class Order
+    {
+        public void Deconstruct(out int id, out string name) => (id, name) = (1, "open");
     }
 
     private class ComparableOrder

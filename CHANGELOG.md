@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `is` and `switch` call a tested method once. It was called once per check, and compiling nested patterns could take minutes.
 - `is` and `as` on a nullable value work with FastExpressionCompiler. The compiled delegate ended the process.
 - A lambda reads the right value of a parameter when the expression declares a pattern variable (`list.Where(x => x is var y && y > limit)`).
+- `is int { }` and a positional pattern do not match `null`. The first matched, and the second threw `NullReferenceException`.
 - A null check in `?.` and `??` does not call a user-defined `!=` of a class. The operator could throw `NullReferenceException`.
 - An expression returned by `CustomPropertyResolver` can call reflection members when `AllowReflection` is `false`.
 
