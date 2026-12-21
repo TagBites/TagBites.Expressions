@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -115,11 +116,13 @@ internal partial class ExpressionBuilder : CSharpSyntaxVisitor<Expression>
         if (node == null)
             return null;
 
+        RuntimeHelpers.EnsureSufficientExecutionStack();
+
         try
         {
             return base.Visit(node);
         }
-        catch (Exception e)
+        catch (Exception e) when (e is not InsufficientExecutionStackException)
         {
             return ToError(node, e.Message);
         }

@@ -34,6 +34,7 @@ The defaults reduce the attack surface but do not make evaluation of untrusted e
 - **Anything you expose can be called.** Whatever you put in `IncludedTypes`, `GlobalMembers` or return from a `CustomPropertyResolver` becomes reachable. Do not expose types or members with dangerous side effects (file system, process, network, environment, etc.).
 - **Setting `AllowReflection = true` removes a key protection** — only do so for trusted input.
 - **Resource exhaustion (denial of service) is still possible.** An expression can allocate large arrays or run expensive LINQ over large sequences. If the input is untrusted, run evaluation with appropriate limits (memory/CPU limits, or a separate process), and validate or constrain the input.
+- **Limit the length of the expression text.** The parser reports an error when an expression is too complex for the available stack. Deep nesting, such as hundreds of nested parentheses, can still overflow the stack inside Roslyn or the .NET runtime, which ends the process.
 
 ### Recommendation
 

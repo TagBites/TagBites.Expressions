@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace TagBites.Expressions;
 
@@ -17,6 +18,8 @@ internal class ReflectionDetector(bool trackAllNodes) : ExpressionVisitor
     {
         if (IsFound || node == null || IsChecked(node))
             return node;
+
+        RuntimeHelpers.EnsureSufficientExecutionStack();
 
         return base.Visit(node);
     }

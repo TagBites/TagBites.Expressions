@@ -47,4 +47,12 @@ public class DetectIdentifiersTests : ExpressionTestBase
         Assert.Contains("c", unknown);
         Assert.Contains("d", unknown);
     }
+
+    [Fact]
+    public void TooComplexExpression()
+    {
+        var script = "a" + string.Concat(Enumerable.Repeat(" + a", 20_000));
+
+        Assert.Throws<ExpressionParserException>(() => ExpressionParser.DetectIdentifiers(script));
+    }
 }

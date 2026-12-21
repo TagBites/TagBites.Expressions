@@ -10,6 +10,9 @@ namespace TagBites.Expressions;
 [PublicAPI]
 public static class ExpressionParser
 {
+    private const string TooComplexMessage = "The expression is too long or complex to parse.";
+
+
     /// <summary>
     /// Parses, compiles and runs an expression, using <paramref name="arguments"/> as its parameters.
     /// </summary>
@@ -170,6 +173,11 @@ public static class ExpressionParser
                     errorMessage = "Reflection is not allowed.";
                 }
             }
+            catch (InsufficientExecutionStackException)
+            {
+                expression = null;
+                errorMessage = TooComplexMessage;
+            }
             catch (Exception e)
             {
                 expression = null;
@@ -189,6 +197,7 @@ public static class ExpressionParser
     /// A tuple with all identifiers found and the subset that does not resolve to a known
     /// parameter, variable, global member or type.
     /// </returns>
+    /// <exception cref="ExpressionParserException">The expression is too long or complex.</exception>
     public static (IList<string> Identifiers, IList<string> UnknownIdentifiers) DetectIdentifiers(string expressionText, ExpressionParserOptions? options = null)
     {
         options ??= new ExpressionParserOptions();
@@ -196,7 +205,14 @@ public static class ExpressionParser
         var root = PrepareCore(expressionText);
         var visitor = new IdentifierDetector(options.Common, options.GetPrepareContext(), options.ResultType, options.ResultCastType);
 
-        visitor.Visit(root);
+        try
+        {
+            visitor.Visit(root);
+        }
+        catch (InsufficientExecutionStackException)
+        {
+            throw new ExpressionParserException(TooComplexMessage);
+        }
 
         return (visitor.Identifiers, visitor.UnknownIdentifiers);
     }

@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Members of every `System.Reflection` type, such as `Assembly` and `Module`, are rejected when `AllowReflection` is `false`.
 - Static methods of `Type` are rejected when `AllowReflection` is `false` (`Type.GetType("System.IO.File")` with `Type` in `IncludedTypes`).
 - `Delegate.CreateDelegate` is rejected when `AllowReflection` is `false`.
+- A long chain of operators, member accesses or patterns gives a parsing error. It ended the process with a stack overflow.
 - An expression returned by `CustomPropertyResolver` can call reflection members when `AllowReflection` is `false`.
 
 ## [1.5.0] - 2026-08-15

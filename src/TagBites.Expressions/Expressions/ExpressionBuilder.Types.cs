@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -47,6 +48,8 @@ internal partial class ExpressionBuilder
 
     private Type? ResolveType(TypeSyntax type)
     {
+        RuntimeHelpers.EnsureSufficientExecutionStack();
+
         switch (type)
         {
             case NullableTypeSyntax nts:
@@ -238,41 +241,41 @@ internal partial class ExpressionBuilder
     }
     protected Type? TryResolveNamespaceQualifiedType(ExpressionSyntax node)
     {
-        if (TryGetDottedName(node, out var fullName, out var simpleName))
-        {
-            var namespacePrefix = fullName.Substring(0, fullName.Length - simpleName.Length - 1);
-            if (_options.TypeResolver?.Invoke(fullName) is { } resolved)
-                return resolved;
+        if (GetDottedNames(node) is not { Count: > 1 } names)
+            return null;
 
-            if (TryResolveTypeByName(simpleName) is { } type && type.Namespace == namespacePrefix)
-                return type;
-        }
+        if (_options.TypeResolver?.Invoke(string.Join(".", names)) is { } resolved)
+            return resolved;
 
-        return null;
+        return TryResolveTypeByName(names[names.Count - 1]) is { } type && type.Namespace == string.Join(".", names.Take(names.Count - 1))
+            ? type
+            : null;
+    }
+    private static List<string>? GetDottedNames(ExpressionSyntax node)
+    {
+        var names = new List<string>();
 
-        static bool TryGetDottedName(ExpressionSyntax node, out string fullName, out string simpleName)
+        while (true)
         {
             switch (node)
             {
                 case IdentifierNameSyntax id:
-                    fullName = simpleName = id.Identifier.ValueText;
-                    return true;
+                    names.Add(id.Identifier.ValueText);
+                    names.Reverse();
+                    return names;
 
-                case MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression, Name: IdentifierNameSyntax name } ma
-                    when TryGetDottedName(ma.Expression, out var prefix, out _):
-                    simpleName = name.Identifier.ValueText;
-                    fullName = prefix + "." + simpleName;
-                    return true;
+                case MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression, Name: IdentifierNameSyntax name } ma:
+                    names.Add(name.Identifier.ValueText);
+                    node = ma.Expression;
+                    break;
 
-                case QualifiedNameSyntax { Right: IdentifierNameSyntax name } qualifiedName
-                    when TryGetDottedName(qualifiedName.Left, out var prefix, out _):
-                    simpleName = name.Identifier.ValueText;
-                    fullName = prefix + "." + simpleName;
-                    return true;
+                case QualifiedNameSyntax { Right: IdentifierNameSyntax name } qualifiedName:
+                    names.Add(name.Identifier.ValueText);
+                    node = qualifiedName.Left;
+                    break;
 
                 default:
-                    fullName = simpleName = string.Empty;
-                    return false;
+                    return null;
             }
         }
     }

@@ -21,6 +21,8 @@ internal partial class ExpressionBuilder
 
     private Expression? ResolvePattern(Expression expression, PatternSyntax pattern)
     {
+        RuntimeHelpers.EnsureSufficientExecutionStack();
+
         var expressionType = expression.Type;
 
         switch (pattern)
@@ -547,6 +549,8 @@ internal partial class ExpressionBuilder
     }
     private static ExpressionSyntax? GetPatternNarrowingType(PatternSyntax pattern)
     {
+        RuntimeHelpers.EnsureSufficientExecutionStack();
+
         return pattern switch
         {
             TypePatternSyntax p => p.Type,
@@ -579,6 +583,8 @@ internal partial class ExpressionBuilder
     private static Expression ToIsNaN(Expression value) => Expression.Call(value.Type == typeof(float) ? s_floatIsNaN : s_doubleIsNaN, value);
     private static bool IsAlwaysTrue(Expression expression)
     {
+        RuntimeHelpers.EnsureSufficientExecutionStack();
+
         return expression switch
         {
             ConstantExpression { Value: true } => true,
@@ -608,6 +614,8 @@ internal partial class ExpressionBuilder
     }
     private static IEnumerable<string?> GetPropertyPatternPath(ExpressionSyntax? path)
     {
+        RuntimeHelpers.EnsureSufficientExecutionStack();
+
         switch (path)
         {
             case IdentifierNameSyntax id:

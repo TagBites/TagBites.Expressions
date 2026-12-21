@@ -78,6 +78,19 @@ public class ParsingTests : ExpressionTestBase
     public void ComplexExpressions(string script, object expectedResult) => ExecuteAndTest(script, expectedResult);
 
     [Theory]
+    [InlineData("n", " + n")]
+    [InlineData("n", ".ToString().Length")]
+    [InlineData("n is 1", " or 1")]
+    public void TooComplexExpression(string script, string suffix)
+    {
+        var options = new ExpressionParserOptions { Parameters = { (typeof(int), "n") } };
+        var nested = script + string.Concat(Enumerable.Repeat(suffix, 20_000));
+
+        Assert.False(ExpressionParser.TryParse(nested, options, out _, out var errorMessage));
+        Assert.Equal("The expression is too long or complex to parse.", errorMessage);
+    }
+
+    [Theory]
     [InlineData("@n + 1", 6)]
     [InlineData("nameof(@n)", "n")]
     [InlineData("new { @Name = 1 }.Name", 1)]
