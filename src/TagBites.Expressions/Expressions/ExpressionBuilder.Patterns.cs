@@ -16,9 +16,15 @@ internal partial class ExpressionBuilder
         if (left == null)
             return null;
 
-        return ResolvePattern(left, node.Pattern);
+        return ResolvePatternOnce(left, node.Pattern);
     }
 
+    private Expression? ResolvePatternOnce(Expression expression, PatternSyntax pattern)
+    {
+        return ResolvePattern(expression, pattern) is { } check
+            ? EvaluateOnce(expression, check)
+            : null;
+    }
     private Expression? ResolvePattern(Expression expression, PatternSyntax pattern)
     {
         RuntimeHelpers.EnsureSufficientExecutionStack();
@@ -36,7 +42,7 @@ internal partial class ExpressionBuilder
 
                     if (IsNullableType(expressionType))
                     {
-                        var hasValue = Expression.MakeMemberAccess(expression, expressionType.GetProperty(nameof(Nullable<>.HasValue))!);
+                        var hasValue = ToIsNotNull(expression);
                         return isNullCheck ? Expression.Not(hasValue) : hasValue;
                     }
 
@@ -44,7 +50,7 @@ internal partial class ExpressionBuilder
                     {
                         // { } always matches while a null check is an error
                         return pattern is RecursivePatternSyntax
-                            ? Expression.Block(expression, Expression.Constant(true))
+                            ? Expression.Block(ToIsolated(expression), Expression.Constant(true))
                             : ToError(pattern, $"Cannot convert null to '{expressionType.GetFriendlyTypeName()}' because it is a non-nullable value type.");
                     }
 
@@ -234,7 +240,7 @@ internal partial class ExpressionBuilder
                         checkExpression = ToIsNotNull(expression);
                     else
                     {
-                        checkExpression = Expression.MakeMemberAccess(expression, expressionType.GetProperty(nameof(Nullable<>.HasValue))!);
+                        checkExpression = ToIsNotNull(expression);
                         expression = Expression.MakeMemberAccess(expression, expressionType.GetProperty(nameof(Nullable<>.Value))!);
                     }
 
@@ -269,7 +275,7 @@ internal partial class ExpressionBuilder
 
                         for (var i = 0; i < subpatterns.Count; i++)
                         {
-                            var condition = ResolvePattern(elements[i], subpatterns[i].Pattern);
+                            var condition = ResolvePatternOnce(elements[i], subpatterns[i].Pattern);
                             if (condition == null)
                                 return null;
 
@@ -283,7 +289,7 @@ internal partial class ExpressionBuilder
                         foreach (var property in p.PropertyPatternClause.Subpatterns)
                         {
                             // Extended property pattern (A.B.C:) walks the member path with null checks on the intermediate steps
-                            Expression? guard = null;
+                            var intermediateValues = new List<Expression>();
                             var propertyValueExpression = expression;
 
                             foreach (var propertyName in GetPropertyPatternPath(property.ExpressionColon?.Expression))
@@ -291,11 +297,8 @@ internal partial class ExpressionBuilder
                                 if (propertyName == null)
                                     return ToError(property);
 
-                                if (!ReferenceEquals(propertyValueExpression, expression) && (!propertyValueExpression.Type.IsValueType || IsNullableType(propertyValueExpression.Type)))
-                                {
-                                    var notNull = ToIsNotNull(propertyValueExpression);
-                                    guard = guard == null ? notNull : Expression.AndAlso(guard, notNull);
-                                }
+                                if (!ReferenceEquals(propertyValueExpression, expression))
+                                    intermediateValues.Add(propertyValueExpression);
 
                                 propertyValueExpression = ResolveCustomMember(propertyValueExpression, propertyName)
                                                           ?? ResolveMember(property, propertyValueExpression, propertyName);
@@ -303,12 +306,18 @@ internal partial class ExpressionBuilder
                                     return null;
                             }
 
-                            var condition = ResolvePattern(propertyValueExpression, property.Pattern);
+                            var condition = ResolvePatternOnce(propertyValueExpression, property.Pattern);
                             if (condition == null)
                                 return null;
 
-                            if (guard != null)
-                                condition = Expression.AndAlso(guard, condition);
+                            for (var i = intermediateValues.Count - 1; i >= 0; i--)
+                            {
+                                var value = intermediateValues[i];
+                                if (!value.Type.IsValueType || IsNullableType(value.Type))
+                                    condition = Expression.AndAlso(ToIsNotNull(value), condition);
+
+                                condition = EvaluateOnce(value, condition);
+                            }
 
                             checkExpression = Expression.AndAlso(checkExpression, condition);
                         }
@@ -344,7 +353,7 @@ internal partial class ExpressionBuilder
                         checkExpression = ToIsNotNull(expression);
                     else
                     {
-                        checkExpression = Expression.MakeMemberAccess(expression, expressionType.GetProperty(nameof(Nullable<>.HasValue))!);
+                        checkExpression = ToIsNotNull(expression);
                         expression = Expression.MakeMemberAccess(expression, expressionType.GetProperty(nameof(Nullable<>.Value))!);
                     }
 
@@ -381,7 +390,7 @@ internal partial class ExpressionBuilder
                             if (itemAccess == null)
                                 return null;
 
-                            var condition = ResolvePattern(itemAccess, subpatterns[i]);
+                            var condition = ResolvePatternOnce(itemAccess, subpatterns[i]);
                             if (condition == null)
                                 return null;
 
@@ -404,7 +413,7 @@ internal partial class ExpressionBuilder
                             if (itemAccess == null)
                                 return null;
 
-                            var condition = ResolvePattern(itemAccess, subpatterns[i]);
+                            var condition = ResolvePatternOnce(itemAccess, subpatterns[i]);
                             if (condition == null)
                                 return null;
 
@@ -418,7 +427,7 @@ internal partial class ExpressionBuilder
                             if (itemAccess == null)
                                 return null;
 
-                            var condition = ResolvePattern(itemAccess, subpatterns[sliceIndex + 1 + i]);
+                            var condition = ResolvePatternOnce(itemAccess, subpatterns[sliceIndex + 1 + i]);
                             if (condition == null)
                                 return null;
 

@@ -174,7 +174,7 @@ internal partial class ExpressionBuilder
             switchExpression = Expression.Condition(paths[i].When, then, switchExpression);
         }
 
-        return switchExpression;
+        return EvaluateOnce(governing, switchExpression);
     }
 
     public override Expression? VisitBinaryExpression(BinaryExpressionSyntax node)
@@ -195,7 +195,7 @@ internal partial class ExpressionBuilder
                 return ToError(node.Right, $"A constant value of type '{constantValue.Type.GetFriendlyTypeName()}' is expected.");
 
             if (left.Type == typeof(object) && constantValue.Type.IsValueType)
-                return ToBoxedConstantPattern(left, constantValue);
+                return EvaluateOnce(left, ToBoxedConstantPattern(left, constantValue));
 
             if (!EnsureTheSameTypes(node, ref left, ref constantValue))
                 return null;
@@ -212,7 +212,7 @@ internal partial class ExpressionBuilder
                 return null;
 
             return (SyntaxKind)node.OperatorToken.RawKind == SyntaxKind.IsKeyword
-                ? ToIsOperator(left, Expression.Constant(type))
+                ? EvaluateOnce(left, ToIsOperator(left, Expression.Constant(type)))
                 : ToAsOperator(node, left, Expression.Constant(type));
         }
 
@@ -318,7 +318,7 @@ internal partial class ExpressionBuilder
         if (expressionType == ExpressionType.TypeIs)
         {
             return TryGetPatternType(right) != null
-                ? ToIsOperator(left, right)
+                ? EvaluateOnce(left, ToIsOperator(left, right))
                 : ToError(node.Right, $"'{node.Right}' is not a type or a constant value.");
         }
 

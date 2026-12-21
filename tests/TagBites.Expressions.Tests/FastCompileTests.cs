@@ -20,6 +20,25 @@ public class FastCompileTests
     [InlineData("model?.Optional as long?", null)]
     public void CoalesceAndAs(string script, object? expectedResult) => ExecuteAndTest(script, expectedResult);
 
+    [Theory]
+    [InlineData("count is int", true)]
+    [InlineData("count is long", false)]
+    [InlineData("count is IComparable", true)]
+    [InlineData("(model is { Optional: 2 }) is { }", true)]
+    [InlineData("count is int v && v == 3", true)]
+    [InlineData("(count as object).ToString()", "3")]
+    [InlineData("(number > 1 ? Next(number) : count) is int", true)]
+    [InlineData("(number > 1 ? Next(number) : count) is int { }", true)]
+    [InlineData("(number > 9 ? count : (int?)null) is int", false)]
+    [InlineData("(number > 9 ? count : (int?)null) is null", true)]
+    [InlineData("(number > 9 ? count : (int?)null) switch { int => 1, _ => 2 }", 2)]
+    [InlineData("name.Trim() is \"open\" or \"ready\"", true)]
+    [InlineData("(name.Trim() is \"open\" or \"ready\" ? (1, 2) : (3, 4)).Item1", 1)]
+    [InlineData("(name.IndexOf('p') is 1 or 2 ? (1, 2) : (3, 4)).Item1", 1)]
+    [InlineData("(name.IndexOf('p') switch { 1 or 2 => (1, 2), _ => (3, 4) }).Item1", 1)]
+    [InlineData("name.Trim() switch { \"ready\" => 1, \"open\" => 2, _ => 3 }", 2)]
+    public void IsAndSwitch(string script, object expectedResult) => ExecuteAndTest(script, expectedResult);
+
     private static void ExecuteAndTest(string script, object? expectedResult)
     {
         var options = new ExpressionParserOptions

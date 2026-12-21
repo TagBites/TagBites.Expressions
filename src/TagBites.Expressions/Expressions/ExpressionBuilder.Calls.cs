@@ -316,7 +316,7 @@ internal partial class ExpressionBuilder
 
         return methodName switch
         {
-            "typeis" => ToIsOperator(expression, Expression.Constant(runtimeType)),
+            "typeis" => EvaluateOnce(expression, ToIsOperator(expression, Expression.Constant(runtimeType))),
             "typeas" => ToAsOperator(node, expression, Expression.Constant(runtimeType)),
             "typecast" => ToCastOperator(node, expression, Expression.Constant(runtimeType), false),
             _ => throw new ArgumentOutOfRangeException()

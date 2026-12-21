@@ -40,7 +40,9 @@ internal partial class ExpressionBuilder
         var variable = Expression.Variable(operand.Type, "operand");
         var visitor = new ReplaceExpressionVisitor(operand, variable);
         var body = visitor.Visit(expression)!;
-        if (visitor.ReplacedCount < 2)
+
+        // FastExpressionCompiler also misreads a nullable value taken straight from a conditional
+        if (visitor.ReplacedCount < (IsNullableType(operand.Type) ? 1 : 2))
             return expression;
 
         var result = ToIsolated(Expression.Block([variable], Expression.Assign(variable, operand), body));

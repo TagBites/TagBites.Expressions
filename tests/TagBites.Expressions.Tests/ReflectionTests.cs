@@ -156,6 +156,8 @@ public class ReflectionTests : ExpressionTestBase
     [InlineData("row?.Child?.Name", "Ola")]
     [InlineData("row is { Name: var n } ? n : null", "Ala")]
     [InlineData("rows.Select(r => r.Name).First()", "Ala")]
+    [InlineData("row is { Name: \"Ola\" or \"Ala\" }", true)]
+    [InlineData("row.Name switch { \"Ola\" => 1, \"Ala\" => 2, _ => 3 }", 2)]
     public void ReflectionInCustomPropertyResolver(string script, object expectedResult)
     {
         var row = new Row { Name = "Ala", Child = new Row { Name = "Ola" } };
@@ -167,6 +169,8 @@ public class ReflectionTests : ExpressionTestBase
     [Theory]
     [InlineData("row.Self")]
     [InlineData("2.GetType().Assembly.Self")]
+    [InlineData("2.GetType().Assembly.Self is 1 or 2")]
+    [InlineData("2.GetType().Assembly.Self switch { 1 => 1, 2 => 2, _ => 3 }")]
     [InlineData("(2.GetType() is { Assembly: var a } ? a : null).Self")]
     [InlineData("((object)2.GetType().Assembly).Unwrap")]
     [InlineData("((object)2.GetType().Assembly)?.Unwrap")]

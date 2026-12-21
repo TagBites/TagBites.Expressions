@@ -1,4 +1,5 @@
 using System.Data.SqlTypes;
+using System.Linq.Expressions;
 using TagBites.Expressions.Tests.Models;
 
 namespace TagBites.Expressions.Tests;
@@ -500,6 +501,121 @@ public class PatternMatchingTests : ExpressionTestBase
         ExecuteAndTest(script, options, expectedResult, new ComparableOrder());
     }
 
+    [Theory]
+    [InlineData("next() is string", true)]
+    [InlineData("next() is StringSplitOptions.None", false)]
+    [InlineData("next() is string v && v.Length == 5", true)]
+    [InlineData("next() is \"open\" or \"ready\"", true)]
+    [InlineData("next() is string { Length: > 1 and < 9 }", true)]
+    [InlineData("next() switch { int => 1, string => 2, _ => 3 }", 2)]
+    [InlineData("next() switch { \"open\" => 1, \"ready\" => 2, _ => 3 }", 2)]
+    [InlineData("next() switch { null => 1, var v => 2 }", 2)]
+    public void OperandEvaluatedOnce(string script, object expectedResult)
+    {
+        var calls = 0;
+        Func<object> next = () =>
+        {
+            ++calls;
+            return "ready";
+        };
+        var options = new ExpressionParserOptions { GlobalMembers = { ["next"] = (null, next) }, IncludedTypes = { typeof(StringSplitOptions) } };
+
+        ExecuteAndTest(script, options, expectedResult);
+        Assert.Equal(1, calls);
+    }
+
+    [Theory]
+    [InlineData("order is { Status: \"open\" or \"closed\" or \"ready\" }")]
+    [InlineData("order is { Status.Length: 5 }")]
+    public void ResolvedPropertyEvaluatedOnce(string script)
+    {
+        var calls = 0;
+        Func<string> read = () =>
+        {
+            ++calls;
+            return "ready";
+        };
+        var options = new ExpressionParserOptions
+        {
+            Parameters = { (typeof(object), "order") },
+            CustomPropertyResolver = context => context.MemberName == "Status" ? Expression.Invoke(Expression.Constant(read)) : null
+        };
+
+        ExecuteAndTest(script, options, true, new object());
+        Assert.Equal(1, calls);
+    }
+
+    [Theory]
+    [InlineData("next(number switch { 5 => 1, 6 => 2 }) is int { }", true)]
+    [InlineData("next(number switch { 5 => 1, 6 => 2 }) is null", false)]
+    public void NullableCallWithSwitchArgument(string script, object expectedResult)
+    {
+        var options = new ExpressionParserOptions { Parameters = { (typeof(int), "number") }, GlobalMembers = { ["next"] = (null, (int? x) => x + 1) } };
+
+        ExecuteAndTest(script, options, expectedResult, 5);
+    }
+
+    [Theory]
+    [InlineData("(", "value", " switch { 1 => 2, 2 => 3, _ => 1 })", 2)]
+    [InlineData("((object)", "true", " is bool or string)", true)]
+    [InlineData("(", "true", " is true or false)", true)]
+    public void NestedPatterns(string prefix, string operand, string suffix, object expectedResult)
+    {
+        var options = new ExpressionParserOptions { Parameters = { (typeof(int), "value") } };
+        var script = string.Concat(Enumerable.Repeat(prefix, 40)) + operand + string.Concat(Enumerable.Repeat(suffix, 40));
+
+        ExecuteAndTest(script, options, expectedResult, 1);
+    }
+
+    [Theory]
+    [InlineData("next() switch { 1 => log(\"a\"), 2 => log(\"b\"), _ => log(\"c\") }", null)]
+    [InlineData("(next() switch { 1 => text.AsSpan(), 2 => text.AsSpan(), _ => text.AsSpan() }).Length", 5)]
+    public void SwitchResultOutsideOfGenericArgument(string script, object? expectedResult)
+    {
+        var options = new ExpressionParserOptions
+        {
+            Parameters = { (typeof(string), "text") },
+            GlobalMembers = { ["next"] = (null, () => 2), ["log"] = (null, (string _) => { }) },
+            IncludedTypes = { typeof(MemoryExtensions) }
+        };
+
+        ExecuteAndTest(script, options, expectedResult, "ready");
+    }
+
+    [Theory]
+    [InlineData("value is List<>", false)]
+    [InlineData("value switch { List<> => 1, _ => 2 }", 2)]
+    public void OpenGenericType(string script, object expectedResult)
+    {
+        var options = new ExpressionParserOptions { Parameters = { (typeof(object), "value") } };
+
+        ExecuteAndTest(script, options, expectedResult, new List<int>());
+    }
+
+    [Theory]
+    [InlineData("count + 1 is > 3 and < 9")]
+    [InlineData("price * 2m is > 3m and < 9m")]
+    [InlineData("name is \"open\" or \"ready\"")]
+    [InlineData("name.Length switch { 1 => 1, 2 => 2, _ => 3 }")]
+    public void InlineOperand(string script)
+    {
+        var options = new ExpressionParserOptions { Parameters = { (typeof(int), "count"), (typeof(decimal), "price"), (typeof(string), "name") } };
+
+        Assert.IsNotAssignableFrom<MethodCallExpression>(ExpressionParser.Parse(script, options).Body);
+    }
+
+    [Fact]
+    public void ResolverWithCustomNode()
+    {
+        var options = new ExpressionParserOptions
+        {
+            Parameters = { (typeof(object), "row") },
+            CustomPropertyResolver = context => new ColumnExpression(context.MemberName)
+        };
+
+        Assert.True(ExpressionParser.TryParse("row.Kind switch { \"a\" => row.Zone, \"b\" => \"z\", _ => \"n\" }", options, out _, out _));
+    }
+
     private class ComparableOrder
     {
         public int Id => 1;
@@ -510,5 +626,12 @@ public class PatternMatchingTests : ExpressionTestBase
         public static bool operator !=(ComparableOrder a, ComparableOrder b) => a.Id != b.Id;
         public override bool Equals(object? obj) => obj is ComparableOrder order && order.Id == Id;
         public override int GetHashCode() => Id;
+    }
+
+    private class ColumnExpression(string name) : Expression
+    {
+        public string Name { get; } = name;
+        public override Type Type => typeof(string);
+        public override ExpressionType NodeType => ExpressionType.Extension;
     }
 }
