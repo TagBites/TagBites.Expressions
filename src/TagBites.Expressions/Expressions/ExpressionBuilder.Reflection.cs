@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
@@ -96,6 +97,10 @@ internal partial class ExpressionBuilder
     {
         // Compound assignment operators of C# 14 are instance methods
         if (method is { IsSpecialName: true, IsStatic: false } && method.Name.StartsWith("op_", StringComparison.Ordinal))
+            return false;
+
+        // Culture data is shared by the whole process
+        if (method.ReturnType == typeof(void) && (method.DeclaringType == typeof(CultureInfo) || method.DeclaringType == typeof(DateTimeFormatInfo)))
             return false;
 
         return !HasAccessorPrefix(method.Name) || !IsAccessor(method);

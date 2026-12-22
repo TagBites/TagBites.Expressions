@@ -225,6 +225,11 @@ public class MethodCallTests : ExpressionTestBase
     }
 
     [Theory]
+    [InlineData("CultureInfo.CurrentCulture.DateTimeFormat.SetAllDateTimePatterns(new[] { \"yyyy\" }, 'd')")]
+    [InlineData("CultureInfo.CurrentCulture.ClearCachedData()")]
+    public void CultureDataChange_Throws(string script) => Assert.Throws<ExpressionParserException>(() => ExpressionParser.Parse(script));
+
+    [Theory]
     [InlineData("account.set_IsAdmin(true)", "Method 'set_IsAdmin' not found for this arguments. A property or event accessor cannot be called by name.")]
     [InlineData("set_Limit(1)", "Method 'set_Limit' not found for this arguments. A property or event accessor cannot be called by name.")]
     [InlineData("account.get_Total(1)", "Method 'get_Total' not found for this arguments. A property or event accessor cannot be called by name.")]
