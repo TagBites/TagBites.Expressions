@@ -40,7 +40,13 @@ internal class TestModel(int value = 1) : ITestModel
     public string Widen(int a, int b) => "int";
     public string Widen(long a, long b) => "long";
 
+    public string SelectKey(Func<int, int?> selector) => "int?";
+    public string SelectKey(Func<int, IComparable> selector) => "IComparable";
+    public string ConvertValue<T>(T value, Func<T, T> converter) => typeof(T).Name;
+    public string ConvertValue<T>(T value, Func<T, int> converter) => "int";
+
     public T ReturnArgument<T>(T value) => value;
+    public TResult ConvertArgument<T, TResult>(T value) => (TResult)Convert.ChangeType(value!, typeof(TResult));
     public T? ReturnArgumentExactTypeOrNull<T>(object v) => v is T v1 ? v1 : default;
     public T? ReturnArgumentExactTypeOrDefault<T>(object v, T? defaultValue = default) => v is T v1 ? v1 : defaultValue;
 

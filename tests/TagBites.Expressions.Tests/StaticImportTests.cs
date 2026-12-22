@@ -45,6 +45,16 @@ public class StaticImportTests : ExpressionTestBase
         ExecuteAndTest("GetValue(\"TimesTwo\")", options, new TestModel().GetValue("TimesTwo"), new TestModel());
     }
 
+    [Theory]
+    [InlineData("Describe(x => (int?)x)", "int?")]
+    [InlineData("Round(x => 1)", "int")]
+    [InlineData("Convert<int>(x => 1)", "int")]
+    public void LambdaOverloadInLaterImport(string script, string expectedResult)
+    {
+        var options = new ExpressionParserOptions { StaticImports = { typeof(ObjectFormatter), typeof(NumberFormatter) } };
+        ExecuteAndTest(script, options, expectedResult);
+    }
+
     [Fact]
     public void UnknownStaticMemberStillFails()
     {
@@ -64,5 +74,18 @@ public class StaticImportTests : ExpressionTestBase
     public void NonStaticClassThrows()
     {
         Assert.Throws<ArgumentException>(() => new ExpressionParserOptions { StaticImports = { typeof(TestModel) } });
+    }
+
+    private static class ObjectFormatter
+    {
+        public static string Describe(Func<int, object> selector) => "object";
+        public static string Round(Func<int, byte> selector) => "byte";
+        public static string Convert<T>(Func<T, byte> selector) => "byte";
+    }
+    private static class NumberFormatter
+    {
+        public static string Describe(Func<int, int?> selector) => "int?";
+        public static string Round(Func<int, int> selector) => "int";
+        public static string Convert<T>(Func<T, int> selector) => "int";
     }
 }

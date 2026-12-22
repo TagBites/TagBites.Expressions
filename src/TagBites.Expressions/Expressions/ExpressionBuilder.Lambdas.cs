@@ -100,7 +100,7 @@ internal partial class ExpressionBuilder
                     _variables.RemoveAt(_variables.Count - 1);
         }
     }
-    private LambdaExpression? TryRebindLambdaToDelegate(LambdaExpression lambda, Type delegateType)
+    private LambdaExpression? TryRebindLambdaToDelegate(LambdaExpression lambda, Type delegateType, bool convertResult = false)
     {
         if (lambda.Type == delegateType || !typeof(Delegate).IsAssignableFrom(delegateType) || delegateType.GetMethod("Invoke") is not { } invoke)
             return null;
@@ -118,9 +118,17 @@ internal partial class ExpressionBuilder
         var body = lambda.Body;
         if (invoke.ReturnType != body.Type)
         {
-            if (invoke.ReturnType == typeof(void)
-                || IsNullableType(body.Type) && !IsNullableType(invoke.ReturnType)
-                || TryConvertExpression(body, invoke.ReturnType) is not { } converted)
+            if (invoke.ReturnType == typeof(void))
+                return null;
+
+            var converted = IsNullableType(body.Type) && !IsNullableType(invoke.ReturnType)
+                ? null
+                : TryConvertExpression(body, invoke.ReturnType);
+
+            if (converted == null && convertResult)
+                converted = TryConvertLambdaResult(body, invoke.ReturnType);
+
+            if (converted == null)
                 return null;
 
             body = converted;
@@ -128,5 +136,12 @@ internal partial class ExpressionBuilder
 
         return Expression.Lambda(delegateType, body, lambda.Parameters);
     }
+    private static Expression? TryConvertLambdaResult(Expression result, Type targetType)
+    {
+        // A direct conversion of a nullable to an interface throws on null
+        if (Nullable.GetUnderlyingType(result.Type) is { } type)
+            return !targetType.IsValueType && targetType.IsAssignableFrom(type) ? ToCast(Expression.Convert(result, typeof(object)), targetType) : null;
 
+        return (Nullable.GetUnderlyingType(targetType) ?? targetType).IsEnum ? null : TryConvertConstant(result, targetType);
+    }
 }

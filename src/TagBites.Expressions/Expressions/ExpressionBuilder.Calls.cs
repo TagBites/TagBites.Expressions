@@ -128,7 +128,7 @@ internal partial class ExpressionBuilder
             genericTypes = new Type[gns.TypeArgumentList.Arguments.Count];
             for (var i = 0; i < genericTypes.Length; i++)
             {
-                var type = ResolveType(gns.TypeArgumentList.Arguments[0]);
+                var type = ResolveType(gns.TypeArgumentList.Arguments[i]);
                 if (type == null)
                     return null;
 
@@ -352,29 +352,16 @@ internal partial class ExpressionBuilder
         MethodCallInfo? bestMethod = null;
         List<MethodCallInfo>? ambiguous = null;
         List<(DelayLambdaExpression Node, Type[] Parameters, Expression Lambda)>? reusableLambdas = null;
+        var convertLambdaResult = false;
+        var isLambdaResultRejected = false;
 
-        // ReSharper disable once ForCanBeConvertedToForeach
-        for (var i = 0; i < candidates.Count; i++)
+        SelectBestMethod();
+
+        // A conversion of a lambda result cannot change the choice of a method
+        if (bestMethod == null && ambiguous == null && isLambdaResultRejected)
         {
-            var info = ToMatchingMethod(candidates[i]);
-            if (info == null || !HasMatchingParameters(info.Parameters, info.Arguments))
-                continue;
-
-            if (bestMethod == null)
-            {
-                bestMethod = info;
-                continue;
-            }
-
-            var newBestMethod = GetBestMatchingMethod(bestMethod, info);
-            if (newBestMethod == null)
-            {
-                ambiguous ??= [];
-                ambiguous.Add(info);
-                ambiguous.Add(bestMethod);
-            }
-
-            bestMethod = newBestMethod;
+            convertLambdaResult = true;
+            SelectBestMethod();
         }
 
         if (ambiguous?.Count > 0)
@@ -404,9 +391,37 @@ internal partial class ExpressionBuilder
         SetTupleShape(expression, resultShape ?? ValueTupleShape.FromMethodReturn(method0));
         return true;
 
+        void SelectBestMethod()
+        {
+            // ReSharper disable once ForCanBeConvertedToForeach
+            for (var i = 0; i < candidates.Count; i++)
+            {
+                var info = ToMatchingMethod(candidates[i]);
+                if (info == null || !HasMatchingParameters(info.Parameters, info.Arguments))
+                    continue;
+
+                if (bestMethod == null)
+                {
+                    bestMethod = info;
+                    continue;
+                }
+
+                var newBestMethod = GetBestMatchingMethod(bestMethod, info);
+                if (newBestMethod == null)
+                {
+                    ambiguous ??= [];
+                    ambiguous.Add(info);
+                    ambiguous.Add(bestMethod);
+                }
+
+                bestMethod = newBestMethod;
+            }
+        }
         MethodCallInfo? ToMatchingMethod(MethodBase x)
         {
             var (methodParameters, hasParams) = GetSignature(x);
+            // Only a second explicit type argument gives the type of a lambda result, e.g. OrderBy<int?, IComparable>(x => x)
+            var hasExplicitResultType = x is { IsGenericMethod: true, IsGenericMethodDefinition: false } && x.GetGenericArguments().Length > 1;
 
             // Reorder named arguments into declared parameter order, filling omitted optional parameters with their default values.
             // arguments stays in source order (RawArguments) so overload resolution can compare candidates by the argument the caller actually wrote;
@@ -681,12 +696,14 @@ internal partial class ExpressionBuilder
                 if (parameterType != argumentType)
                 {
                     // Rebind a Func/Action lambda to a signature-compatible delegate parameter
-                    if (methodArguments[i] is LambdaExpression lambdaArgument && TryRebindLambdaToDelegate(lambdaArgument, parameterType) is { } rebound)
+                    if (methodArguments[i] is LambdaExpression lambdaArgument && TryRebindLambdaToDelegate(lambdaArgument, parameterType, convertLambdaResult && hasExplicitResultType) is { } rebound)
                     {
                         SkipReflectionCheck(rebound, lambdaArgument);
                         methodArguments[i] = rebound;
                         continue;
                     }
+
+                    isLambdaResultRejected |= hasExplicitResultType && methodArguments[i] is LambdaExpression;
 
                     var argument = methodArguments[i];
                     if (!EnsureArgumentType(parameterType, ref argument))

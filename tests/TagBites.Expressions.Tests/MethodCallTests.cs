@@ -117,11 +117,20 @@ public class MethodCallTests : ExpressionTestBase
     [InlineData("m.ReturnArgumentExactTypeOrDefault<long>(2L)", 2L)]
     [InlineData("m.ReturnArgument(2)", 2)]
     [InlineData("m.ReturnArgument<long>(2)", 2L)]
+    [InlineData("m.ConvertArgument<int, string>(2)", "2")]
+    [InlineData("m.ConvertArgument<string, long>(\"2\")", 2L)]
+    [InlineData("new[] { 1, 2 }.Select<int, string>(x => x.ToString()).First()", "1")]
+    [InlineData("new[] { (int?)1, null }.Select<int?, object>(x => x).Count()", 2)]
+    [InlineData("new[] { (int?)1, null }.OrderBy<int?, IComparable>(x => x).Last()", 1)]
+    [InlineData("new[] { 1, 2 }.Select<int, byte>(x => 1).First()", (byte)1)]
+    [InlineData("m.SelectKey(x => (int?)x)", "int?")]
+    [InlineData("m.ConvertValue((byte)2, x => 1)", "int")]
     public void GenericMethods(string script, object expectedResult)
     {
         var options = new ExpressionParserOptions
         {
-            Parameters = { (typeof(TestModel), "m") }
+            Parameters = { (typeof(TestModel), "m") },
+            IncludedTypes = { typeof(IComparable) }
         };
 
         ExecuteAndTest(script, options, expectedResult, new TestModel());
