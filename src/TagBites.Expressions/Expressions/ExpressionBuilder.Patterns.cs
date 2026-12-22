@@ -78,7 +78,7 @@ internal partial class ExpressionBuilder
                     if (IsNaNConstant(right))
                         return ToNaNPattern(expression, right.Type);
 
-                    if (expressionType == typeof(object) && right.Type.IsValueType)
+                    if (IsBoxedConstantPattern(expressionType, right))
                         return ToBoxedConstantPattern(expression, right);
 
                     if (!EnsureTheSameTypes(pattern, ref expression, ref right))
@@ -157,10 +157,10 @@ internal partial class ExpressionBuilder
                         return ToError(pattern);
 
                     // A value-type constant against an object input tests the runtime type first, e.g. (object)5 is > 3
-                    if (expressionType == typeof(object) && right.Type.IsValueType)
+                    if (right.Type.IsValueType && IsBoxedConstantPattern(expressionType, right))
                         return Expression.AndAlso(
                             ToIsOperator(expression, Expression.Constant(right.Type)),
-                            Expression.MakeBinary(opr.Value, Expression.Convert(expression, right.Type), right));
+                            Expression.MakeBinary(opr.Value, Expression.Convert(ToCast(expression, typeof(object)), right.Type), right));
 
                     if (!EnsureTheSameTypes(pattern, ref expression, ref right))
                         return null;
@@ -530,11 +530,18 @@ internal partial class ExpressionBuilder
             ? type
             : null;
     }
+    private static bool IsBoxedConstantPattern(Type inputType, Expression constant)
+    {
+        return !inputType.IsValueType
+               && inputType != constant.Type
+               && inputType.IsAssignableFrom(constant.Type)
+               && (constant.Type.IsValueType || TryGetConstantValue(constant) != null);
+    }
     private static Expression ToBoxedConstantPattern(Expression expression, Expression constant)
     {
         return Expression.AndAlso(
             ToIsOperator(expression, Expression.Constant(constant.Type)),
-            Expression.MakeBinary(ExpressionType.Equal, Expression.Convert(expression, constant.Type), constant));
+            Expression.MakeBinary(ExpressionType.Equal, Expression.Convert(ToCast(expression, typeof(object)), constant.Type), constant));
     }
     private Expression? ToTypePattern(SyntaxNode node, Expression expression, Type type)
     {
@@ -575,11 +582,11 @@ internal partial class ExpressionBuilder
 
     private static Expression ToNaNPattern(Expression expression, Type constantType)
     {
-        if (expression.Type == typeof(object))
+        if (!expression.Type.IsValueType && expression.Type.IsAssignableFrom(constantType))
         {
             return Expression.AndAlso(
                 ToIsOperator(expression, Expression.Constant(constantType)),
-                ToIsNaN(Expression.Convert(expression, constantType)));
+                ToIsNaN(Expression.Convert(ToCast(expression, typeof(object)), constantType)));
         }
 
         if (IsNullableType(expression.Type))

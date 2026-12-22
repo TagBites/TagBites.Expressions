@@ -93,7 +93,7 @@ internal partial class ExpressionBuilder
                             break;
                         }
 
-                        if (governing.Type == typeof(object) && value.Type.IsValueType)
+                        if (IsBoxedConstantPattern(governing.Type, value))
                         {
                             condition = ToBoxedConstantPattern(governing, value);
                             break;
@@ -194,7 +194,7 @@ internal partial class ExpressionBuilder
             if (!IsConstantPatternValue(constantValue))
                 return ToError(node.Right, $"A constant value of type '{constantValue.Type.GetFriendlyTypeName()}' is expected.");
 
-            if (left.Type == typeof(object) && constantValue.Type.IsValueType)
+            if (IsBoxedConstantPattern(left.Type, constantValue))
                 return EvaluateOnce(left, ToBoxedConstantPattern(left, constantValue));
 
             if (!EnsureTheSameTypes(node, ref left, ref constantValue))

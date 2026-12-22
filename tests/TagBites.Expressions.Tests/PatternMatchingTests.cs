@@ -568,6 +568,24 @@ public class PatternMatchingTests : ExpressionTestBase
     }
 
     [Theory]
+    [InlineData("value is \"ready\"", true)]
+    [InlineData("value is \"open\" or \"ready\"", true)]
+    [InlineData("value is not \"ready\"", false)]
+    [InlineData("value switch { \"ready\" => 1, _ => 2 }", 1)]
+    [InlineData("comparable is \"ready\"", true)]
+    [InlineData("number is 5", true)]
+    [InlineData("number is > 3", true)]
+    [InlineData("number is 5L", false)]
+    [InlineData("missing is StaticTestClass.NullText", true)]
+    public void ConstantPatternOnBaseType(string script, object expectedResult)
+    {
+        var options = new ExpressionParserOptions { Parameters = { (typeof(object), "value"), (typeof(IComparable), "comparable"), (typeof(ValueType), "number"), (typeof(object), "missing") }, IncludedTypes = { typeof(StaticTestClass) } };
+        var text = new string("ready".ToCharArray());
+
+        ExecuteAndTest(script, options, expectedResult, text, text, 5, null);
+    }
+
+    [Theory]
     [InlineData("count is int { }")]
     [InlineData("count is int { } v && v > 0")]
     [InlineData("order is (1, _)")]
@@ -610,6 +628,14 @@ public class PatternMatchingTests : ExpressionTestBase
         var options = new ExpressionParserOptions { Parameters = { (typeof(object), "value") } };
 
         ExecuteAndTest(script, options, expectedResult, new List<int>());
+    }
+
+    [Fact]
+    public void NaNPatternOnString()
+    {
+        var options = new ExpressionParserOptions { Parameters = { (typeof(string), "text") } };
+
+        Assert.False(ExpressionParser.TryParse("text is double.NaN", options, out _, out _));
     }
 
     [Theory]
