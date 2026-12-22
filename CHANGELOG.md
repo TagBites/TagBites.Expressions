@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A null check in `?.` and `??` does not call a user-defined `!=` of a class. The operator could throw `NullReferenceException`.
 - A call without arguments to an overridden method parses on .NET Framework (`n.ToString()`).
 - A property or event accessor and a compound assignment operator of C# 14 cannot be called by name (`user.set_Name("x")`).
+- An object initializer cannot set a static member (`new TimeSpan(1) { Zero = new TimeSpan(5, 0, 0) }`). It changed the value for the whole process.
 - An expression returned by `CustomPropertyResolver` can call reflection members when `AllowReflection` is `false`.
 
 ## [1.5.0] - 2026-08-15

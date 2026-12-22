@@ -92,4 +92,22 @@ public class ObjectCreationTests : ExpressionTestBase
     [InlineData("new()")]
     [InlineData("1 + new()")]
     public void TargetTypedNew_WithoutTarget_Throws(string script) => Assert.ThrowsAny<Exception>(() => ExpressionParser.Parse(script, null));
+
+    [Theory]
+    [InlineData("new TimeSpan(1) { Zero = new TimeSpan(5, 0, 0) }")]
+    [InlineData("new DateTime(1) { MaxValue = new DateTime(2) }")]
+    [InlineData("new SharedCounter { Total = 5 }")]
+    [InlineData("new SharedCounter { Limit = 5 }")]
+    public void ObjectInitializer_StaticMember_Throws(string script)
+    {
+        var options = new ExpressionParserOptions { IncludedTypes = { typeof(SharedCounter) } };
+
+        Assert.Throws<ExpressionParserException>(() => ExpressionParser.Parse(script, options));
+    }
+
+    public class SharedCounter
+    {
+        public static int Total;
+        public static int Limit { get; set; }
+    }
 }

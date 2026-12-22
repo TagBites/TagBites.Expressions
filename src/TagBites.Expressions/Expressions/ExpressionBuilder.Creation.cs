@@ -556,7 +556,7 @@ internal partial class ExpressionBuilder
 
     private MemberInfo? GetAssignMember(Type type, string name)
     {
-        var flags = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | _context.CaseInsensitiveFlag;
+        var flags = BindingFlags.Public | BindingFlags.Instance | _context.CaseInsensitiveFlag;
 
         for (; type != null!; type = type.BaseType!)
         {
