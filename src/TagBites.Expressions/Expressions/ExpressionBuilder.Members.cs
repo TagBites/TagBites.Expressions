@@ -254,8 +254,10 @@ internal partial class ExpressionBuilder
             var members = GetTypeMembers(expressionType, name, includeInterfaces: staticType == null);
             switch (members.Length)
             {
-                case 1:
+                case 1 when members[0] is PropertyInfo or FieldInfo:
                     return Expression.MakeMemberAccess(staticType != null ? null : expression, members[0]);
+                case 1:
+                    return setErrorWhenNotFound ? ToError(node, $"Member '{name}' is not a field or property.") : null;
                 case > 1:
                     return setErrorWhenNotFound ? ToError(node, $"More then one member with name {name}.") : null;
             }

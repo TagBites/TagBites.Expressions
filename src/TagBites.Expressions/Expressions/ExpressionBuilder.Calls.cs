@@ -151,7 +151,7 @@ internal partial class ExpressionBuilder
             if (FirstError != null)
                 return null;
 
-            return ToError(node, $"Method '{methodName}' not found for this arguments.");
+            return ToMethodNotFoundError(node, methodName);
         }
 
         // Custom member as delegate
@@ -238,7 +238,13 @@ internal partial class ExpressionBuilder
             return staticImportExpression;
         }
 
-        return ToError(node, $"Method '{methodName}' not found for this arguments.");
+        return ToMethodNotFoundError(node, methodName);
+    }
+    private Expression? ToMethodNotFoundError(SyntaxNode node, string methodName)
+    {
+        return ToError(node, HasAccessorPrefix(methodName)
+            ? $"Method '{methodName}' not found for this arguments. A property or event accessor cannot be called by name."
+            : $"Method '{methodName}' not found for this arguments.");
     }
     public override Expression? VisitArgument(ArgumentSyntax node) => Visit(node.Expression);
 

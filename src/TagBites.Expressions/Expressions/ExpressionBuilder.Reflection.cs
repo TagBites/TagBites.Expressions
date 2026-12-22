@@ -54,7 +54,7 @@ internal partial class ExpressionBuilder
             for (var i = 0; i < nextMembers.Length; i++)
             {
                 var item = nextMembers[i];
-                if (string.Equals(item.Name, name, comparison) && names.Add(item.ToString()))
+                if (string.Equals(item.Name, name, comparison) && IsCallableByName(item) && names.Add(item.ToString()))
                     members.Add(item);
             }
 
@@ -71,7 +71,7 @@ internal partial class ExpressionBuilder
             for (var i = 0; i < nextMembers.Length; i++)
             {
                 var item = nextMembers[i];
-                if (string.Equals(item.Name, name, comparison) && names.Add(item.ToString()))
+                if (string.Equals(item.Name, name, comparison) && IsCallableByName(item) && names.Add(item.ToString()))
                     members.Add(item);
             }
         }
@@ -85,12 +85,54 @@ internal partial class ExpressionBuilder
             for (var i = 0; i < nextMembers.Length; i++)
             {
                 var item = nextMembers[i];
-                if (string.Equals(item.Name, name, comparison) && names.Add(item.ToString()))
+                if (string.Equals(item.Name, name, comparison) && IsCallableByName(item) && names.Add(item.ToString()))
                     members.Add(item);
             }
         }
 
         return members.ToArray();
+    }
+    private static bool IsCallableByName(MethodInfo method)
+    {
+        // Compound assignment operators of C# 14 are instance methods
+        if (method is { IsSpecialName: true, IsStatic: false } && method.Name.StartsWith("op_", StringComparison.Ordinal))
+            return false;
+
+        return !HasAccessorPrefix(method.Name) || !IsAccessor(method);
+    }
+    private static bool HasAccessorPrefix(string name)
+    {
+        return name.StartsWith("get_", StringComparison.Ordinal)
+               || name.StartsWith("set_", StringComparison.Ordinal)
+               || name.StartsWith("add_", StringComparison.Ordinal)
+               || name.StartsWith("remove_", StringComparison.Ordinal);
+    }
+    private static bool IsAccessor(MethodInfo method)
+    {
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+        var type = method.DeclaringType!;
+        var signature = method.ToString();
+
+        // A proxy type can override an accessor without declaring its property
+        foreach (var owner in (Type[])[type, .. type.GetInterfaces()])
+        {
+            foreach (var property in owner.GetProperties(flags))
+            {
+                if (IsMethod(property.SetMethod))
+                    return true;
+
+                // A getter with parameters is the only way to read an indexed property of Visual Basic or F#
+                if (IsMethod(property.GetMethod))
+                    return property.GetIndexParameters().Length == 0 || property.DeclaringType!.GetCustomAttribute<DefaultMemberAttribute>()?.MemberName == property.Name;
+            }
+
+            if (owner.GetEvents(flags).Any(x => IsMethod(x.AddMethod) || IsMethod(x.RemoveMethod)))
+                return true;
+        }
+
+        return false;
+
+        bool IsMethod(MethodInfo? accessor) => accessor?.ToString() == signature;
     }
 
     private IList<MethodInfo> GetExtensionMethods(Type instanceType, string name)

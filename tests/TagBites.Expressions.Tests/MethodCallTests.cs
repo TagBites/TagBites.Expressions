@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Reflection.Emit;
 using TagBites.Expressions.Tests.Models;
 
 namespace TagBites.Expressions.Tests;
@@ -193,4 +195,157 @@ public class MethodCallTests : ExpressionTestBase
     [InlineData("ReferenceEquals(1)")]
     [InlineData("ReferenceEquals(1, 2, 3)")]
     public void UnqualifiedObjectStaticCall_WrongArgumentCount_Throws(string script) => Assert.ThrowsAny<Exception>(() => ExpressionParser.Parse(script));
+
+    [Theory]
+    [InlineData("account.set_IsAdmin(true)")]
+    [InlineData("account.get_IsAdmin()")]
+    [InlineData("account.add_Changed(null)")]
+    [InlineData("account.remove_Changed(null)")]
+    [InlineData("account.get_Item(1)")]
+    [InlineData("account.op_AdditionAssignment(1)")]
+    [InlineData("contract.set_IsAdmin(true)")]
+    [InlineData("contract?.set_IsAdmin(true)")]
+    [InlineData("set_IsAdmin(true)")]
+    [InlineData("AccountDefaults.set_Limit(1)")]
+    [InlineData("set_Limit(1)")]
+    [InlineData("CultureInfo.set_DefaultThreadCurrentCulture(new CultureInfo(\"pl-PL\"))")]
+    public void AccessorCall_Throws(string script)
+    {
+        Assert.Throws<ExpressionParserException>(() => ExpressionParser.Parse(script, CreateAccountOptions()));
+        Assert.Throws<ExpressionParserException>(() => ExpressionParser.Parse(script, new ExpressionParserOptions(CreateAccountOptions()) { UseMemberCache = true, IgnoreCase = true }));
+    }
+
+    [Theory]
+    [InlineData("account.set_IsAdmin(true)", "Method 'set_IsAdmin' not found for this arguments. A property or event accessor cannot be called by name.")]
+    [InlineData("set_Limit(1)", "Method 'set_Limit' not found for this arguments. A property or event accessor cannot be called by name.")]
+    [InlineData("account.get_Total(1)", "Method 'get_Total' not found for this arguments. A property or event accessor cannot be called by name.")]
+    [InlineData("account.GetHashCode(1)", "Method 'GetHashCode' not found for this arguments.")]
+    [InlineData("account.GetHashCode", "Member 'GetHashCode' is not a field or property.")]
+    public void MethodNotFoundMessage(string script, string expectedMessage)
+    {
+        Assert.False(ExpressionParser.TryParse(script, CreateAccountOptions(), out _, out var errorMessage));
+        Assert.StartsWith(expectedMessage + Environment.NewLine, errorMessage);
+    }
+
+    [Fact]
+    public void AccessorCallOnProxy_Throws()
+    {
+        var proxy = DispatchProxy.Create<IAccount, AccountProxy>();
+        var options = new ExpressionParserOptions { GlobalMembers = { ["account"] = (null, proxy) } };
+
+        Assert.Throws<ExpressionParserException>(() => ExpressionParser.Parse("account.set_IsAdmin(true)", options));
+        Assert.NotNull(ExpressionParser.Parse("account.IsAdmin", options));
+    }
+
+    [Theory]
+    [InlineData(typeof(Account))]
+    [InlineData(typeof(IAccount))]
+    public void AccessorCallOnProxyWithoutProperty_Throws(Type baseType)
+    {
+        var proxy = Activator.CreateInstance(CreateProxyTypeWithoutProperty(baseType));
+        var options = new ExpressionParserOptions { GlobalMembers = { ["account"] = (null, proxy) } };
+
+        Assert.Throws<ExpressionParserException>(() => ExpressionParser.Parse("account.set_IsAdmin(true)", options));
+        Assert.Throws<ExpressionParserException>(() => ExpressionParser.Parse("account.get_IsAdmin()", options));
+        Assert.NotNull(ExpressionParser.Parse("account.IsAdmin", options));
+    }
+
+    [Theory]
+    [InlineData("tariff.get_Price(2024)", true)]
+    [InlineData("tariff.set_Price(2024, 1)", false)]
+    public void IndexedPropertyAccessor(string script, bool shouldParse)
+    {
+        var options = new ExpressionParserOptions { Parameters = { (CreateIndexedPropertyType(), "tariff") } };
+
+        Assert.Equal(shouldParse, ExpressionParser.TryParse(script, options, out _, out _));
+    }
+
+    [Theory]
+    [InlineData("account.IsAdmin", false)]
+    [InlineData("account[1]", 2)]
+    [InlineData("account.get_Total()", 5)]
+    [InlineData("(account + account).Balance", 6)]
+    [InlineData("new Account { IsAdmin = true }.IsAdmin", true)]
+    public void AccessorSyntax(string script, object expectedResult)
+    {
+        var account = new Account { Balance = 3 };
+
+        ExecuteAndTest(script, CreateAccountOptions(), expectedResult, account, account, account);
+    }
+
+    private static ExpressionParserOptions CreateAccountOptions()
+    {
+        return new ExpressionParserOptions
+        {
+            Parameters = { (typeof(Account), "owner"), (typeof(Account), "account"), (typeof(IAccount), "contract") },
+            UseFirstParameterAsThis = true,
+            IncludedTypes = { typeof(Account), typeof(AccountDefaults) },
+            StaticImports = { typeof(AccountDefaults) }
+        };
+    }
+
+    private static Type CreateProxyTypeWithoutProperty(Type baseType)
+    {
+        var module = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("AccountProxy"), AssemblyBuilderAccess.Run).DefineDynamicModule("AccountProxy");
+        var type = module.DefineType("AccountProxy", TypeAttributes.Public, baseType.IsInterface ? typeof(object) : baseType, baseType.IsInterface ? [baseType] : []);
+
+        foreach (var accessor in baseType.GetProperty(nameof(IAccount.IsAdmin))!.GetAccessors())
+        {
+            var method = type.DefineMethod(accessor.Name, MethodAttributes.Public | MethodAttributes.Virtual, accessor.ReturnType, accessor.GetParameters().Select(x => x.ParameterType).ToArray());
+            var generator = method.GetILGenerator();
+            if (accessor.ReturnType != typeof(void))
+                generator.Emit(OpCodes.Ldc_I4_0);
+            generator.Emit(OpCodes.Ret);
+        }
+
+        return type.CreateType();
+    }
+    private static Type CreateIndexedPropertyType()
+    {
+        var module = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("IndexedProperty"), AssemblyBuilderAccess.Run).DefineDynamicModule("IndexedProperty");
+        var type = module.DefineType("Tariff", TypeAttributes.Public);
+        var property = type.DefineProperty("Price", PropertyAttributes.None, typeof(int), [typeof(int)]);
+
+        var getter = type.DefineMethod("get_Price", MethodAttributes.Public | MethodAttributes.SpecialName, typeof(int), [typeof(int)]);
+        getter.GetILGenerator().Emit(OpCodes.Ldarg_1);
+        getter.GetILGenerator().Emit(OpCodes.Ret);
+        property.SetGetMethod(getter);
+
+        var setter = type.DefineMethod("set_Price", MethodAttributes.Public | MethodAttributes.SpecialName, typeof(void), [typeof(int), typeof(int)]);
+        setter.GetILGenerator().Emit(OpCodes.Ret);
+        property.SetSetMethod(setter);
+
+        return type.CreateType();
+    }
+
+    public interface IAccount
+    {
+        bool IsAdmin { get; set; }
+    }
+
+    public static class AccountDefaults
+    {
+        public static int Limit { get; set; }
+    }
+
+    public class Account : IAccount
+    {
+        public virtual bool IsAdmin { get; set; }
+        public int Balance { get; set; }
+        public event Action? Changed;
+
+        public int this[int index] => index + 1;
+
+
+        // ReSharper disable once InconsistentNaming
+        public int get_Total() => 5;
+
+        public static Account operator +(Account a, Account b) => new() { Balance = a.Balance + b.Balance, Changed = a.Changed };
+        public void operator +=(int amount) => Balance += amount;
+    }
+
+    public class AccountProxy : DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => false;
+    }
 }
