@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `is int { }` and a positional pattern do not match `null`. The first matched, and the second threw `NullReferenceException`.
 - A constant pattern compares by value when the tested value has a base type (`x is "ready"` where `x` is `object`). It compared references.
 - A null check in `?.` and `??` does not call a user-defined `!=` of a class. The operator could throw `NullReferenceException`.
+- A call without arguments to an overridden method parses on .NET Framework (`n.ToString()`).
 - An expression returned by `CustomPropertyResolver` can call reflection members when `AllowReflection` is `false`.
 
 ## [1.5.0] - 2026-08-15

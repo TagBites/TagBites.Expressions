@@ -215,4 +215,20 @@ public class TupleTests : ExpressionTestBase
         else
             Assert.False(ExpressionParser.TryParse(script, options, out _, out _));
     }
+
+    [Fact]
+    public void NamedTupleFromOverriddenMethod()
+    {
+        var options = new ExpressionParserOptions { Parameters = { (typeof(ArchivedReport), "report") } };
+        ExecuteAndTest("report.GetPeriod().From", options, 2019, new ArchivedReport());
+    }
+
+    private class Report
+    {
+        public virtual (int From, int To) GetPeriod() => (2025, 2026);
+    }
+    private class ArchivedReport : Report
+    {
+        public override (int, int) GetPeriod() => (2019, 2020);
+    }
 }

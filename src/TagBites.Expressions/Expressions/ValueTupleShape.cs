@@ -167,11 +167,14 @@ internal sealed class ValueTupleShape
     /// </summary>
     public static ValueTupleShape? FromMethodReturn(MethodInfo method)
     {
-        if (method.ReturnParameter?.GetCustomAttribute<System.Runtime.CompilerServices.TupleElementNamesAttribute>()?.TransformNames is not { Count: > 0 } names)
+        // .NET Framework fails when it reads inherited attributes of a return value
+        if ((GetNames(method) ?? GetNames(method.GetBaseDefinition())) is not { Count: > 0 } names)
             return null;
 
         var index = 0;
         return Build(method.ReturnType, names, ref index);
+
+        static IList<string?>? GetNames(MethodInfo method) => method.ReturnParameter?.GetCustomAttribute<System.Runtime.CompilerServices.TupleElementNamesAttribute>(false)?.TransformNames;
 
         // Names are listed for each tuple type in a pre-order traversal of the return type
         static ValueTupleShape? Build(Type type, IList<string?> names, ref int index)
