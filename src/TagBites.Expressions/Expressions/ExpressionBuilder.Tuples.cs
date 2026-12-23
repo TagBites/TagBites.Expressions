@@ -138,12 +138,12 @@ internal partial class ExpressionBuilder
             if (rest == null)
                 return null;
 
-            tuple = Expression.Field(tuple, rest);
+            tuple = Expression.Field(ToReceiver(tuple, rest), rest);
             index -= 7;
         }
 
         var field = tuple.Type.GetField($"Item{index + 1}");
-        return field == null ? null : Expression.Field(tuple, field);
+        return field == null ? null : Expression.Field(ToReceiver(tuple, field), field);
     }
     private static Expression[]? GetTupleItemAccessors(Expression expression, int count)
     {
@@ -153,7 +153,10 @@ internal partial class ExpressionBuilder
 
         var result = new Expression[count];
         for (var i = 0; i < count; i++)
-            result[i] = Expression.MakeMemberAccess(expression, (MemberInfo?)type.GetField($"Item{i + 1}") ?? type.GetProperty($"Item{i + 1}")!);
+        {
+            var member = (MemberInfo?)type.GetField($"Item{i + 1}") ?? type.GetProperty($"Item{i + 1}")!;
+            result[i] = Expression.MakeMemberAccess(ToReceiver(expression, member), member);
+        }
 
         return result;
     }

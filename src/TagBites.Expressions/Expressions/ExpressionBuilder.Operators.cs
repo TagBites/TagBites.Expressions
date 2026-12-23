@@ -285,7 +285,7 @@ internal partial class ExpressionBuilder
 
                 if (IsNullableType(left.Type))
                 {
-                    var unwrapped = Expression.MakeMemberAccess(left, left.Type.GetProperty(nameof(Nullable<>.Value))!);
+                    var unwrapped = Expression.MakeMemberAccess(ToReceiver(left), left.Type.GetProperty(nameof(Nullable<>.Value))!);
 
                     if (right is not DelayThrowExpression and not DelayNewExpression and not DelayDefaultExpression)
                     {
@@ -382,7 +382,8 @@ internal partial class ExpressionBuilder
         {
             if (left.Type == right.Type)
             {
-                var equalsCall = Expression.Call(left, left.Type.GetMethod(nameof(Equals), [left.Type])!, right);
+                var equalsMethod = left.Type.GetMethod(nameof(Equals), [left.Type])!;
+                var equalsCall = Expression.Call(ToReceiver(left, equalsMethod), equalsMethod, right);
                 return expressionType == ExpressionType.Equal ? equalsCall : Expression.Not(equalsCall);
             }
 

@@ -19,6 +19,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `??` and `as` call a method in the left operand once. It was called up to three times, and compiling a long chain could take minutes.
 - `is` and `switch` call a tested method once. It was called once per check, and compiling nested patterns could take minutes.
 - `is` and `as` on a nullable value work with FastExpressionCompiler. The compiled delegate ended the process.
+- A member of `?:` and `??` is read from the right operand when FastExpressionCompiler compiles the expression (`(isPaid ? order : draft).Name`, `(price ?? total).Amount`). The delegate read the wrong operand or ended the process.
+- A member of a struct field does not throw `InvalidProgramException` when FastExpressionCompiler compiles the expression and a call or a property returns the outer struct (`order.GetPeriod().Item1.Year`).
+- An index from the end of an array of nullable values returns the right value when FastExpressionCompiler compiles the expression (`counts[^1] + 1`).
 - A lambda reads the right value of a parameter when the expression declares a pattern variable (`list.Where(x => x is var y && y > limit)`).
 - `is int { }` and a positional pattern do not match `null`. The first matched, and the second threw `NullReferenceException`.
 - A constant pattern compares by value when the tested value has a base type (`x is "ready"` where `x` is `object`). It compared references.

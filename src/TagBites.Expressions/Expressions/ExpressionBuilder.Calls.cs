@@ -383,7 +383,7 @@ internal partial class ExpressionBuilder
         }
 
         var method0 = (MethodInfo)bestMethod.Method;
-        expression = Expression.Call(instanceExpression, method0, bestMethod.Arguments);
+        expression = Expression.Call(instanceExpression != null ? ToReceiver(instanceExpression, method0) : null, method0, bestMethod.Arguments);
 
         var resultShape = _tupleShapes != null
             ? ValueTupleShape.ComputeCallResultShape(method0, instanceExpression, bestMethod.Arguments, GetTupleShape, _nameComparison)

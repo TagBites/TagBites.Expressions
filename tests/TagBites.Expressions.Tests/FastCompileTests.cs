@@ -39,6 +39,46 @@ public class FastCompileTests
     [InlineData("name.Trim() switch { \"ready\" => 1, \"open\" => 2, _ => 3 }", 2)]
     public void IsAndSwitch(string script, object expectedResult) => ExecuteAndTest(script, expectedResult);
 
+    [Theory]
+    [InlineData("(discount ?? price).Item1", 5)]
+    [InlineData("(discount ?? price).Item2", "open")]
+    [InlineData("(discount ?? price).ToString()", "(5, open)")]
+    [InlineData("(discount ?? price) + \"!\"", "(5, open)!")]
+    [InlineData("(discount ?? price) == (5, \"open\")", true)]
+    [InlineData("(discount ?? price) is (5, _)", true)]
+    [InlineData("new[] { (1, price) }[^1].Item2.Item1", 7)]
+    [InlineData("discount.Value.Item1.ToString()", "5")]
+    public void MemberOfConditional(string script, object expectedResult)
+    {
+        var options = new ExpressionParserOptions { Parameters = { (typeof((int, string)?), "discount"), (typeof((int, string)), "price") } };
+        var function = ExpressionParser.Parse(script, options).CompileFast(ifFastFailedReturnNull: true);
+
+        Assert.NotNull(function);
+        Assert.Equal(expectedResult, function.DynamicInvoke((5, "open"), (7, "ready")));
+    }
+
+    [Theory]
+    [InlineData("(isOpen ? first : second).Value", 2)]
+    [InlineData("(isOpen ? first : second).GetValue(\"TimesTwo\")", 4)]
+    [InlineData("(first is var x && isOpen ? first : second).Value", 2)]
+    [InlineData("((ValueTuple<int, string>)(isOpen ? (1, \"open\") : order.Item2)).Item2", "ready")]
+    [InlineData("1 + order.Item2.Item1", 8)]
+    [InlineData("order is var x ? 1 + order.Item2.Item1 : 0", 8)]
+    [InlineData("counts[^1] + 1", 5)]
+    [InlineData("(counts[0] == counts[^1] ? first : second).Value", 2)]
+    public void MisreadReceivers(string script, object expectedResult)
+    {
+        var options = new ExpressionParserOptions
+        {
+            Parameters = { (typeof(bool), "isOpen"), (typeof(TestModel), "first"), (typeof(TestModel), "second"), (typeof((int, (int, string))), "order"), (typeof(int?[]), "counts") },
+            IncludedTypes = { typeof(ValueTuple<,>) }
+        };
+        var function = ExpressionParser.Parse(script, options).CompileFast(ifFastFailedReturnNull: true);
+
+        Assert.NotNull(function);
+        Assert.Equal(expectedResult, function.DynamicInvoke(false, new TestModel(1), new TestModel(2), (3, (7, "ready")), new int?[] { null, 4 }));
+    }
+
     private static void ExecuteAndTest(string script, object? expectedResult)
     {
         var options = new ExpressionParserOptions

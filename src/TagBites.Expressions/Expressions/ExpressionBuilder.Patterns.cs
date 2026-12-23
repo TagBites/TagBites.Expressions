@@ -241,7 +241,7 @@ internal partial class ExpressionBuilder
                     else
                     {
                         checkExpression = ToIsNotNull(expression);
-                        expression = Expression.MakeMemberAccess(expression, expressionType.GetProperty(nameof(Nullable<>.Value))!);
+                        expression = Expression.MakeMemberAccess(ToReceiver(expression), expressionType.GetProperty(nameof(Nullable<>.Value))!);
                     }
 
                     // Type
@@ -271,7 +271,7 @@ internal partial class ExpressionBuilder
 
                             deconstructVariables = deconstruct.GetParameters().ToFastArray(x => Expression.Variable(x.ParameterType.GetElementType()!));
                             elements = deconstructVariables.ToFastArray(x => (Expression)x);
-                            checkExpression = Expression.AndAlso(checkExpression, Expression.Block(Expression.Call(expression, deconstruct, elements), Expression.Constant(true)));
+                            checkExpression = Expression.AndAlso(checkExpression, Expression.Block(Expression.Call(ToReceiver(expression, deconstruct), deconstruct, elements), Expression.Constant(true)));
                         }
 
                         for (var i = 0; i < subpatterns.Count; i++)
@@ -355,7 +355,7 @@ internal partial class ExpressionBuilder
                     else
                     {
                         checkExpression = ToIsNotNull(expression);
-                        expression = Expression.MakeMemberAccess(expression, expressionType.GetProperty(nameof(Nullable<>.Value))!);
+                        expression = Expression.MakeMemberAccess(ToReceiver(expression), expressionType.GetProperty(nameof(Nullable<>.Value))!);
                     }
 
                     var receiver = Expression.Variable(expression.Type, "receiver");
@@ -488,7 +488,7 @@ internal partial class ExpressionBuilder
 
             deconstructVariables = deconstruct.GetParameters().ToFastArray(x => Expression.Variable(x.ParameterType.GetElementType()!));
             elements = deconstructVariables.ToFastArray(x => (Expression)x);
-            check = Expression.AndAlso(ToIsNotNull(expression), Expression.Block(Expression.Call(expression, deconstruct, elements), check));
+            check = Expression.AndAlso(ToIsNotNull(expression), Expression.Block(Expression.Call(ToReceiver(expression, deconstruct), deconstruct, elements), check));
         }
 
         for (var i = 0; i < count; i++)
@@ -606,6 +606,7 @@ internal partial class ExpressionBuilder
         {
             ConstantExpression { Value: true } => true,
             BlockExpression block => IsAlwaysTrue(block.Result),
+            MethodCallExpression call when IsIsolated(call) => IsAlwaysTrue(call.Arguments[0]),
             BinaryExpression { NodeType: ExpressionType.AndAlso } binary => IsAlwaysTrue(binary.Left) && IsAlwaysTrue(binary.Right),
             _ => false
         };

@@ -130,6 +130,7 @@ public class PatternMatchingTests : ExpressionTestBase
     [InlineData("5 switch { int a => a, _ => 0 }")]
     [InlineData("DayOfWeek.Friday is not DayOfWeek")]
     [InlineData("5 is not object")]
+    [InlineData("new[] { (1, (2, 3)) }.First() is not (_, (var a, var b))")]
     public void AlwaysMatchingPattern_Throws(string script) => Assert.ThrowsAny<Exception>(() => ExpressionParser.Parse(script));
 
     [Theory]

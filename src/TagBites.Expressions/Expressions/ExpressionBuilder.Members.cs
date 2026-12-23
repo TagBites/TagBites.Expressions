@@ -115,7 +115,7 @@ internal partial class ExpressionBuilder
             if (access == null)
                 return null;
 
-            return Expression.Block([receiver], Expression.Assign(receiver, instance), access);
+            return ToIsolated(Expression.Block([receiver], Expression.Assign(receiver, instance), access));
         }
 
         // Parameters
@@ -255,7 +255,7 @@ internal partial class ExpressionBuilder
             switch (members.Length)
             {
                 case 1 when members[0] is PropertyInfo or FieldInfo:
-                    return Expression.MakeMemberAccess(staticType != null ? null : expression, members[0]);
+                    return Expression.MakeMemberAccess(staticType != null ? null : ToReceiver(expression, members[0]), members[0]);
                 case 1:
                     return setErrorWhenNotFound ? ToError(node, $"Member '{name}' is not a field or property.") : null;
                 case > 1:
@@ -386,6 +386,12 @@ internal partial class ExpressionBuilder
                         {
                             names.Add(ma.Member.Name);
                             i = ma.Expression;
+                            continue;
+                        }
+
+                        if (IsIsolated(i))
+                        {
+                            i = ((MethodCallExpression)i!).Arguments[0];
                             continue;
                         }
 

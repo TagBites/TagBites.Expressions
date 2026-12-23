@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using TagBites.Expressions.Tests.Models;
 
 namespace TagBites.Expressions.Tests;
@@ -134,6 +135,20 @@ public class MethodCallTests : ExpressionTestBase
         };
 
         ExecuteAndTest(script, options, expectedResult, new TestModel());
+    }
+
+    [Theory]
+    [InlineData("box.Value.Item2.MoveNext() && box.Value.Item2.MoveNext() ? box.Value.Item2.Current : 0", 2)]
+    [InlineData("order.Item2.Item2.MoveNext() && order.Item2.Item2.MoveNext() ? order.Item2.Item2.Current : 0", 2)]
+    public void MethodChangingStructInField(string script, object expectedResult)
+    {
+        var lines = new List<int> { 1, 2, 3 }.GetEnumerator();
+        var options = new ExpressionParserOptions
+        {
+            Parameters = { (typeof(StrongBox<(int, List<int>.Enumerator)>), "box"), (typeof((int, (int, List<int>.Enumerator))), "order") }
+        };
+
+        ExecuteAndTest(script, options, expectedResult, new StrongBox<(int, List<int>.Enumerator)>((1, lines)), (1, (2, lines)));
     }
 
     [Theory]

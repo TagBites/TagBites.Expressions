@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
 
 namespace TagBites.Expressions.Tests;
 
@@ -81,6 +82,28 @@ public class CustomPropertyResolverTests
         ExpressionParser.Parse(script, options);
 
         Assert.Equal(expectedPath, maxPath);
+    }
+
+    [Theory]
+    [InlineData("range.Item1.Date.Year")]
+    [InlineData("box.Value.Item1.Date.Year")]
+    [InlineData("range.Item2.Value.Year")]
+    public void MemberFullPathThroughStruct(string script)
+    {
+        string? path = null;
+        var options = new ExpressionParserOptions
+        {
+            Parameters = { (typeof((DateTime, DateTime?)), "range"), (typeof(StrongBox<(DateTime, DateTime?)>), "box") },
+            CustomPropertyResolver = ctx =>
+            {
+                path = ctx.MemberFullPath;
+                return null;
+            }
+        };
+
+        ExpressionParser.Parse(script, options);
+
+        Assert.Equal(script, path);
     }
 
     [Theory]

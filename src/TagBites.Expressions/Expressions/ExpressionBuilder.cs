@@ -24,6 +24,9 @@ internal partial class ExpressionBuilder : CSharpSyntaxVisitor<Expression>
     private static readonly MethodInfo s_doubleIsNaN = typeof(double).GetMethod(nameof(double.IsNaN))!;
     private static readonly MethodInfo s_floatIsNaN = typeof(float).GetMethod(nameof(float.IsNaN))!;
     private static readonly PropertyInfo s_anonymousObjectIndexer = typeof(IDictionary<string, object>).GetProperty("Item")!;
+    private static readonly Func<Type, bool>? s_isByRefLike = (Func<Type, bool>?)typeof(Type).GetProperty("IsByRefLike")?.GetMethod?.CreateDelegate(typeof(Func<Type, bool>));
+    // FastExpressionCompiler does not run without dynamic code, e.g. on Native AOT
+    private static readonly bool s_canIsolate = !AppContext.TryGetSwitch("System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported", out var isSupported) || isSupported;
     private static MethodInfo?[]? s_valueTupleCreate;
 
     private readonly ExpressionBuilderOptions _options;
