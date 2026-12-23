@@ -4,34 +4,26 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.5.1] - 2026-12-23
 
 ### Changed
 - The license is now Apache-2.0, previously MIT.
 - `ToString()` on a `Type` value is accepted when `AllowReflection` is `false`.
 
 ### Fixed
-- A property pattern cannot read a reflection member when `AllowReflection` is `false` (`x.GetType() is { Assembly: var a }`).
-- Members of every `System.Reflection` type, such as `Assembly` and `Module`, are rejected when `AllowReflection` is `false`.
-- Static methods of `Type` are rejected when `AllowReflection` is `false` (`Type.GetType("System.IO.File")` with `Type` in `IncludedTypes`).
-- `Delegate.CreateDelegate` is rejected when `AllowReflection` is `false`.
-- A long chain of operators, member accesses or patterns gives a parsing error. It ended the process with a stack overflow.
-- `??` and `as` call a method in the left operand once. It was called up to three times, and compiling a long chain could take minutes.
-- `is` and `switch` call a tested method once. It was called once per check, and compiling nested patterns could take minutes.
-- `is` and `as` on a nullable value work with FastExpressionCompiler. The compiled delegate ended the process.
-- A member of `?:` and `??` is read from the right operand when FastExpressionCompiler compiles the expression (`(isPaid ? order : draft).Name`, `(price ?? total).Amount`). The delegate read the wrong operand or ended the process.
-- A member of a struct field does not throw `InvalidProgramException` when FastExpressionCompiler compiles the expression and a call or a property returns the outer struct (`order.GetPeriod().Item1.Year`).
-- An index from the end of an array of nullable values returns the right value when FastExpressionCompiler compiles the expression (`counts[^1] + 1`).
+- `AllowReflection = false` also blocks a reflection member in a property pattern (`x.GetType() is { Assembly: var a }`), static methods of `Type`, `Delegate.CreateDelegate` and members of types such as `Assembly`.
+- An expression returned by `CustomPropertyResolver` can use reflection when `AllowReflection` is `false`.
+- A property or event accessor cannot be called by name (`user.set_Name("x")`).
+- An object initializer cannot set a static member, and an expression cannot change culture data. Both changed the state of the whole process.
+- A very long expression gives a parsing error. It ended the process with a stack overflow.
+- `??`, `as`, `is` and `switch` call a method in the tested operand once. It was called several times, and compiling a long expression could take minutes.
+- `is` and `as` on a nullable value, a member of `?:` and `??`, and `[^1]` on an array of nullable values work with FastExpressionCompiler. The delegate returned a wrong value or ended the process.
 - A lambda reads the right value of a parameter when the expression declares a pattern variable (`list.Where(x => x is var y && y > limit)`).
-- `is int { }` and a positional pattern do not match `null`. The first matched, and the second threw `NullReferenceException`.
-- A constant pattern compares by value when the tested value has a base type (`x is "ready"` where `x` is `object`). It compared references.
-- A null check in `?.` and `??` does not call a user-defined `!=` of a class. The operator could throw `NullReferenceException`.
-- A call without arguments to an overridden method parses on .NET Framework (`n.ToString()`).
-- A generic method call uses every type argument (`list.Select<int, string>(x => x.ToString())`). It used the first one for all of them.
-- A property or event accessor and a compound assignment operator of C# 14 cannot be called by name (`user.set_Name("x")`).
-- An object initializer cannot set a static member (`new TimeSpan(1) { Zero = new TimeSpan(5, 0, 0) }`). It changed the value for the whole process.
-- An expression cannot change culture data (`CultureInfo.CurrentCulture.DateTimeFormat.SetAllDateTimePatterns(new[] { "yyyy" }, 'd')`).
-- An expression returned by `CustomPropertyResolver` can call reflection members when `AllowReflection` is `false`.
+- `is int { }` and a positional pattern do not match `null`.
+- A constant pattern compares by value when the tested value has a base type (`x is "ready"` where `x` is `object`).
+- A null check in `?.`, `??`, `is`, `as` and a pattern does not call a user-defined `!=` of a class.
+- A generic method call uses every type argument (`list.Select<int, string>(x => x.ToString())`).
+- A call to an overridden method parses on .NET Framework (`n.ToString()`).
 
 ## [1.5.0] - 2026-08-15
 
@@ -271,6 +263,8 @@ A large expansion of the supported C# expression grammar, plus several correctne
 ### Added
 - Initial release. Converts C# text expressions into `System.Linq.Expressions` using Roslyn.
 
+[1.5.1]: https://github.com/TagBites/TagBites.Expressions/compare/1.5.0...1.5.1
+[1.5.0]: https://github.com/TagBites/TagBites.Expressions/compare/1.4.0...1.5.0
 [1.4.0]: https://github.com/TagBites/TagBites.Expressions/compare/1.3.2...1.4.0
 [1.3.2]: https://github.com/TagBites/TagBites.Expressions/compare/1.3.1...1.3.2
 [1.3.1]: https://github.com/TagBites/TagBites.Expressions/compare/1.3.0...1.3.1
