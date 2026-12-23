@@ -11,6 +11,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      id-token: write
 
     steps:
     - uses: actions/checkout@v7
@@ -21,4 +22,4 @@ jobs:
     - uses: TagBites/actions/nuget-publish@master
       with:
         nuget-source: "https://api.nuget.org/v3/index.json"
-        nuget-key: "${{ secrets.NUGET_KEY }}"
+        nuget-user: "${{ secrets.NUGET_USER }}"
